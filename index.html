@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>EduVenture 3D - Petualangan Edukasi Multiplayer</title>
+  <link rel="stylesheet" href="styles/main.css" />
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+        "@supabase/supabase-js": "https://esm.sh/@supabase/supabase-js@2"
+      }
+    }
+  </script>
+</head>
+<body>
+  <canvas id="game-canvas"></canvas>
+
+  <!-- LAYAR MASUK (LOBBY MULTIPLAYER) -->
+  <div id="lobby-overlay" class="modal">
+    <div class="modal-content lobby-box">
+      <div class="lobby-header">
+        <h2>🎓 EduVenture 3D</h2>
+        <p>Pilih Peran & Karakter untuk Masuk ke Kelas Virtual</p>
+      </div>
+
+      <div class="tab-row">
+        <button id="tab-student" class="tab-btn active" type="button">🎒 Masuk Siswa</button>
+        <button id="tab-teacher" class="tab-btn" type="button">👨‍🏫 Masuk Guru</button>
+      </div>
+
+      <div class="form-group">
+        <label for="room-code">Kode Ruangan Kelas</label>
+        <input type="text" id="room-code" value="KELAS-7A" placeholder="Contoh: IPA-7A" maxlength="20" />
+      </div>
+
+      <!-- Form Siswa -->
+      <div id="student-fields">
+        <div class="form-group">
+          <label for="student-name">Nama Panggilan Siswa</label>
+          <input type="text" id="student-name" placeholder="Ketik namamu..." maxlength="18" />
+        </div>
+
+        <div class="form-group">
+          <label>Karakter Siswa</label>
+          <div class="avatar-options">
+            <label class="avatar-radio">
+              <input type="radio" name="gender" value="male" checked />
+              <span>👦 Siswa Laki-laki</span>
+            </label>
+            <label class="avatar-radio">
+              <input type="radio" name="gender" value="female" />
+              <span>👧 Siswi Perempuan</span>
+            </label>
+            <label class="avatar-radio">
+              <input type="radio" name="gender" value="female_hijab" />
+              <span>🧕 Siswi Berhijab</span>
+            </label>
+          </div>
+        </div>
+
+        <div class="form-group">
+          <label for="shirt-color">Warna Seragam / Baju</label>
+          <select id="shirt-color">
+            <option value="#3b82f6">Biru SMP / Umum</option>
+            <option value="#dc2626">Merah SD</option>
+            <option value="#64748b">Abu-abu SMA</option>
+            <option value="#059669">Hijau Pramuka / Batik</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Form Guru -->
+      <div id="teacher-fields" class="hidden">
+        <div class="form-group">
+          <label for="teacher-name">Nama Guru (Opsional)</label>
+          <input type="text" id="teacher-name" placeholder="Kosongkan untuk pakai nama default token..." maxlength="22" />
+        </div>
+        <div class="form-group">
+          <label for="teacher-token">Token Guru</label>
+          <input type="password" id="teacher-token" placeholder="Masukkan token akses guru..." />
+        </div>
+      </div>
+
+      <p id="lobby-error" class="error-msg hidden"></p>
+      <button id="btn-join-world" class="primary-btn" type="button">Masuk ke Dunia 3D 🚀</button>
+    </div>
+  </div>
+
+  <!-- HUD & UI Overlay -->
+  <div id="ui-layer" class="hidden">
+    <div id="top-bar">
+      <div class="badge">🎓 <strong>EduVenture 3D</strong></div>
+      <div id="room-box" class="badge">🏫 Ruang: -</div>
+      <div id="score-box" class="badge">⭐ Skor: <span id="score-val">0</span></div>
+      <div id="online-box" class="badge">👥 Online: 1</div>
+      <div id="location-box" class="badge">📍 Taman EduVenture</div>
+    </div>
+
+    <!-- Pengumuman Mengambang dari Guru -->
+    <div id="broadcast-banner" class="broadcast-banner hidden"></div>
+
+    <!-- Panel Pantau Khusus Guru -->
+    <div id="teacher-panel" class="teacher-panel hidden">
+      <h3>📋 Panel Pantau Guru</h3>
+      <div class="teacher-btn-grid">
+        <button id="btn-summon" class="mini-btn" type="button">📣 Panggil Semua Siswa</button>
+        <button id="btn-live-quiz" class="mini-btn btn-green" type="button">⚡ Kuis Serentak</button>
+        <button id="btn-manage-pillars" class="mini-btn btn-blue" type="button">🏛️ Atur Link Pilar Mapel</button>
+        <button id="btn-export-csv" class="mini-btn" type="button">📥 Unduh Nilai CSV</button>
+      </div>
+      <div class="broadcast-row">
+        <input type="text" id="broadcast-input" placeholder="Kirim pengumuman kelas..." />
+        <button id="btn-broadcast" class="mini-btn" type="button">Kirim</button>
+      </div>
+      <div class="leaderboard-wrap">
+        <h4>🏆 Peringkat Kelas (Live)</h4>
+        <ul id="leaderboard-list"></ul>
+      </div>
+    </div>
+
+    <div id="crosshair">+</div>
+
+    <!-- Prompt Interaksi (Kuis / NPC / Papan Pengumuman / Pilar Web Mapel) -->
+    <div id="interact-prompt" class="hidden">
+      Tekan <strong>[E]</strong> atau Ketuk untuk Berinteraksi
+    </div>
+
+    <!-- Bar Emote & Quick Chat -->
+    <div id="social-bar">
+      <button class="social-btn" data-emote="🙋 Angkat Tangan!" data-hand="1" type="button">🙋 Angkat Tangan</button>
+      <button class="social-btn" data-emote="👋 Halo semuanya!" type="button">👋 Sapa</button>
+      <button class="social-btn" data-emote="🎉 Hore!" type="button">🎉 Hore</button>
+      <button class="social-btn" data-chat="Ayo ke Gedung Pilar Pengetahuan!" type="button">🏛️ Pilar Mapel</button>
+      <button class="social-btn" data-chat="Ayo kumpul di Amfiteater!" type="button">🎭 Amfiteater</button>
+      <button class="social-btn" data-chat="Saya butuh bantuan Guru" type="button">🆘 Bantuan</button>
+    </div>
+
+    <!-- Petunjuk Kontrol PC -->
+    <div id="controls-hint">
+      <strong>Kontrol PC:</strong> Klik Layar = Kunci Mouse | WASD = Jalan | Shift = Lari | Spasi = Lompat | C = Jongkok | E = Interaksi
+    </div>
+
+    <!-- Kontrol Sentuh (HP / Tablet) -->
+    <div id="mobile-controls">
+      <div id="joystick-zone">
+        <div id="joystick-base">
+          <div id="joystick-stick"></div>
+        </div>
+      </div>
+      <div id="touch-look-zone"></div>
+      <div id="action-buttons">
+        <button id="btn-interact" class="action-btn hidden" type="button">💬</button>
+        <button id="btn-crouch" class="action-btn" type="button">🧎</button>
+        <button id="btn-sprint" class="action-btn" type="button">🏃</button>
+        <button id="btn-jump" class="action-btn jump-btn" type="button">⬆️</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal Kuis Edukasi -->
+  <div id="quiz-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="quiz-title">Kuis EduVenture</h2>
+        <button id="close-quiz" class="close-btn" type="button">&times;</button>
+      </div>
+      <p id="quiz-question">Pertanyaan akan muncul di sini...</p>
+      <div id="quiz-options"></div>
+      <p id="quiz-feedback"></p>
+    </div>
+  </div>
+
+  <!-- Modal Dialog NPC & Papan Pengumuman -->
+  <div id="info-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2 id="info-title">Informasi</h2>
+        <button id="close-info" class="close-btn" type="button">&times;</button>
+      </div>
+      <div id="info-body" class="info-body"></div>
+      <button id="ok-info" class="primary-btn" type="button">Mengerti</button>
+    </div>
+  </div>
+
+  <!-- Modal Pop-up Web Mata Pelajaran (Gedung Pilar Pengetahuan) -->
+  <div id="web-modal" class="modal hidden">
+    <div class="modal-content web-modal-content">
+      <div class="modal-header web-modal-header">
+        <div>
+          <h2 id="web-modal-title">🏛️ Pilar Mata Pelajaran</h2>
+          <p id="web-modal-desc" class="web-subtitle">Memuat halaman materi pembelajaran...</p>
+        </div>
+        <div class="web-header-actions">
+          <a id="web-external-link" href="#" target="_blank" rel="noopener noreferrer" class="external-btn">
+            Buka di Tab Baru ↗
+          </a>
+          <button id="close-web-modal" class="close-btn" type="button">&times;</button>
+        </div>
+      </div>
+      <div class="iframe-wrapper">
+        <iframe
+          id="subject-iframe"
+          src="about:blank"
+          title="Materi Mata Pelajaran"
+          loading="lazy"
+          sandbox="allow-scripts allow-same-origin allow-forms allow-popups"
+        ></iframe>
+      </div>
+      <p class="iframe-note">
+        💡 Jika halaman situs luar menolak ditampilkan di dalam bingkai karena kebijakan keamanan situs tersebut, klik tombol <strong>"Buka di Tab Baru ↗"</strong> di pojok kanan atas.
+      </p>
+    </div>
+  </div>
+
+  <!-- Modal Kelola Link Pilar Pengetahuan (Khusus Guru) -->
+  <div id="pillar-editor-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>🏛️ Atur Link Web Pilar Mapel</h2>
+        <button id="close-pillar-editor" class="close-btn" type="button">&times;</button>
+      </div>
+      <p class="web-subtitle" style="margin-bottom: 12px;">
+        Perubahan langsung tersimpan ke database Supabase dan memperbarui papan Pilar Pengetahuan di dunia 3D.
+      </p>
+      <div id="pillar-editor-list" class="pillar-editor-list"></div>
+      <p id="pillar-editor-status" class="quiz-feedback"></p>
+      <button id="save-pillars-btn" class="primary-btn" type="button">💾 Simpan & Perbarui Dunia 3D</button>
+    </div>
+  </div>
+
+  <!-- Loading Screen -->
+  <div id="loading-screen">
+    <div class="loader-box">
+      <h1>🎓 EduVenture 3D</h1>
+      <p>Menyiapkan Dunia Edukasi Realistis, Gedung Pilar Mapel, NPC & Satwa...</p>
+      <div class="progress-bar"><div class="progress-fill"></div></div>
+    </div>
+  </div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
