@@ -702,3 +702,64 @@ input, select, textarea {
   color: #cbd5e1;
   line-height: 1.5;
 }
+/* Podium Peringkat Akhir Kuis v5 */
+.podium-container {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 12px;
+  padding-top: 12px;
+}
+
+.podium-step {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+
+.podium-medal {
+  font-size: 32px;
+  margin-bottom: 4px;
+}
+
+.podium-name {
+  font-weight: 700;
+  font-size: 14px;
+  color: #1e293b;
+  margin-bottom: 2px;
+  word-break: break-word;
+}
+
+.podium-score {
+  font-size: 12px;
+  font-weight: 700;
+  color: #2563eb;
+  margin-bottom: 6px;
+}
+
+.podium-bar {
+  width: 100%;
+  border-radius: 10px 10px 0 0;
+  color: #fff;
+  font-weight: 800;
+  font-size: 22px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.podium-1 .podium-bar {
+  height: 110px;
+  background: linear-gradient(180deg, #f59e0b, #d97706);
+}
+
+.podium-2 .podium-bar {
+  height: 82px;
+  background: linear-gradient(180deg, #94a3b8, #64748b);
+}
+
+.podium-3 .podium-bar {
+  height: 64px;
+  background: linear-gradient(180deg, #d97706, #92400e);
+}

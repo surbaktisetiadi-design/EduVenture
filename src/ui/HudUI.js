@@ -10,6 +10,7 @@ export class HudUI {
     this.liveQuizActive = false;
     this.liveQuizTopic = 'Matematika';
     this.liveQuizIndex = 0;
+    this.liveQuizTotal = 3;
 
     this.uiLayer = document.getElementById('ui-layer');
     this.teacherPanel = document.getElementById('teacher-panel');
@@ -24,7 +25,16 @@ export class HudUI {
     document.getElementById('room-box').textContent = `🏫 Ruang: ${roomCode.toUpperCase()}`;
     if (userMeta.role === 'teacher') {
       this.teacherPanel.classList.remove('hidden');
+      this.populatePillarBroadcastSelect(gameConfig.buildings.knowledgeHall.defaultPillars);
     }
+  }
+
+  populatePillarBroadcastSelect(pillars) {
+    const select = document.getElementById('broadcast-pillar-select');
+    if (!select || !pillars) return;
+    select.innerHTML = pillars
+      .map((p) => `<option value="${p.pillar_index}">Pilar ${p.pillar_index + 1}: ${p.subject_name}</option>`)
+      .join('');
   }
 
   _bindEvents() {
@@ -38,7 +48,6 @@ export class HudUI {
       });
     });
 
-    // Tombol Layar Penuh & Keluar Sesi
     const btnFullscreen = document.getElementById('btn-fullscreen-toggle');
     if (btnFullscreen) {
       btnFullscreen.addEventListener('click', async () => {
@@ -63,6 +72,27 @@ export class HudUI {
       this.handlers.onSummonStudents();
     });
 
+    document.getElementById('btn-manage-pillars').addEventListener('click', () => {
+      this.handlers.onOpenPillarEditor();
+    });
+
+    const btnManageQuizzes = document.getElementById('btn-manage-quizzes');
+    if (btnManageQuizzes) {
+      btnManageQuizzes.addEventListener('click', () => {
+        this.handlers.onOpenQuizEditor();
+      });
+    }
+
+    const btnBroadcastPillar = document.getElementById('btn-broadcast-pillar');
+    if (btnBroadcastPillar) {
+      btnBroadcastPillar.addEventListener('click', () => {
+        const select = document.getElementById('broadcast-pillar-select');
+        const pillarIndex = Number(select?.value || 0);
+        this.network.sendTeacherCommand('open_pillar_web', { pillarIndex });
+        this.showBanner(`🌐 Membuka web Pilar ${pillarIndex + 1} di layar seluruh siswa!`);
+      });
+    }
+
     // Kontrol Kuis Live Bertahap (Mulai -> Next -> Akhiri)
     const btnStartQuiz = document.getElementById('btn-live-quiz');
     const btnNextQuiz = document.getElementById('btn-next-quiz');
@@ -70,18 +100,19 @@ export class HudUI {
     const topicSelect = document.getElementById('live-quiz-topic');
     const statusLabel = document.getElementById('live-quiz-status');
 
-    btnStartQuiz.addEventListener('click', () => {
+    btnStartQuiz.addEventListener('click', async () => {
       this.liveQuizTopic = topicSelect ? topicSelect.value : 'Matematika';
-      const questions = gameConfig.quizzes[this.liveQuizTopic] || [];
+      const questions = await this.network.fetchQuizzesByTopic(this.liveQuizTopic);
       if (!questions.length) return;
 
       this.liveQuizActive = true;
       this.liveQuizIndex = 0;
+      this.liveQuizTotal = questions.length;
 
       this.network.sendTeacherCommand('start_live_quiz', {
         topic: this.liveQuizTopic,
         questionIndex: 0,
-        totalQuestions: questions.length,
+        totalQuestions: this.liveQuizTotal,
       });
 
       btnStartQuiz.classList.add('hidden');
@@ -90,14 +121,13 @@ export class HudUI {
       if (topicSelect) topicSelect.disabled = true;
 
       statusLabel.classList.remove('hidden');
-      statusLabel.textContent = `📌 Soal 1 dari ${questions.length} (${this.liveQuizTopic}) sedang tampil di siswa`;
+      statusLabel.textContent = `📌 Soal 1 dari ${this.liveQuizTotal} (${this.liveQuizTopic}) sedang tampil di siswa`;
       this.showBanner(`⚡ Kuis Live (${this.liveQuizTopic}) Soal 1 dimulai!`);
     });
 
     btnNextQuiz.addEventListener('click', () => {
-      const questions = gameConfig.quizzes[this.liveQuizTopic] || [];
-      if (this.liveQuizIndex + 1 >= questions.length) {
-        this.showBanner('ℹ️ Ini sudah soal terakhir. Tekan "Akhiri" untuk menutup kuis.');
+      if (this.liveQuizIndex + 1 >= this.liveQuizTotal) {
+        this.showBanner('ℹ️ Ini sudah soal terakhir. Tekan "Akhiri" untuk menampilkan Podium.');
         return;
       }
 
@@ -105,12 +135,12 @@ export class HudUI {
       this.network.sendTeacherCommand('next_live_quiz', {
         topic: this.liveQuizTopic,
         questionIndex: this.liveQuizIndex,
-        totalQuestions: questions.length,
+        totalQuestions: this.liveQuizTotal,
       });
 
       const currentNum = this.liveQuizIndex + 1;
-      statusLabel.textContent = `📌 Soal ${currentNum} dari ${questions.length} (${this.liveQuizTopic}) sedang tampil di siswa`;
-      if (currentNum >= questions.length) {
+      statusLabel.textContent = `📌 Soal ${currentNum} dari ${this.liveQuizTotal} (${this.liveQuizTopic}) sedang tampil di siswa`;
+      if (currentNum >= this.liveQuizTotal) {
         btnNextQuiz.textContent = '✅ Soal Terakhir';
       }
       this.showBanner(`⏭️ Guru melanjutkan ke Soal ${currentNum}!`);
@@ -120,8 +150,15 @@ export class HudUI {
       this.liveQuizActive = false;
       this.liveQuizIndex = 0;
 
+      const topStudents = this.onlineUsers
+        .filter((u) => u.role === 'student')
+        .sort((a, b) => (b.score || 0) - (a.score || 0))
+        .slice(0, 3)
+        .map((s) => ({ name: s.name, score: s.score || 0 }));
+
       this.network.sendTeacherCommand('end_live_quiz', {
         topic: this.liveQuizTopic,
+        topStudents,
       });
 
       btnStartQuiz.classList.remove('hidden');
@@ -131,11 +168,8 @@ export class HudUI {
       if (topicSelect) topicSelect.disabled = false;
       statusLabel.classList.add('hidden');
 
-      this.showBanner('🏁 Kuis Serentak selesai! Peringkat kelas diperbarui.');
-    });
-
-    document.getElementById('btn-manage-pillars').addEventListener('click', () => {
-      this.handlers.onOpenPillarEditor();
+      this.handlers.onShowPodium(topStudents);
+      this.showBanner('🏁 Kuis Serentak selesai! Podium juara ditampilkan.');
     });
 
     document.getElementById('btn-broadcast').addEventListener('click', () => {

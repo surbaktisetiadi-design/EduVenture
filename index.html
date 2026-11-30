@@ -30,13 +30,13 @@
   <div id="lobby-overlay" class="modal">
     <div class="modal-content lobby-box">
       <div class="lobby-header">
-        <h2>🎓 EduVenture 3D <span style="font-size: 0.7em; background: #2563eb; padding: 2px 8px; border-radius: 99px;">v5</span></h2>
+        <h2>🎓 EduVenture 3D <span style="font-size: 0.7em; background: #2563eb; color: #fff; padding: 2px 8px; border-radius: 99px;">v5</span></h2>
         <p>Pilih Peran & Karakter untuk Masuk ke Kelas Virtual</p>
       </div>
 
       <!-- Banner Sesi Tersimpan -->
-      <div id="saved-session-box" class="hidden" style="background: rgba(37, 99, 235, 0.2); border: 1px solid #3b82f6; border-radius: 12px; padding: 12px; margin-bottom: 14px; text-align: center;">
-        <p id="saved-session-text" style="margin: 0 0 8px 0; font-size: 14px; color: #dbeafe;"></p>
+      <div id="saved-session-box" class="hidden" style="background: rgba(37, 99, 235, 0.12); border: 1px solid #3b82f6; border-radius: 12px; padding: 12px; margin-bottom: 14px; text-align: center;">
+        <p id="saved-session-text" style="margin: 0 0 8px 0; font-size: 13px; color: #1e3a8a;"></p>
         <div style="display: flex; gap: 8px; justify-content: center;">
           <button id="btn-resume-session" class="primary-btn" style="padding: 8px 14px; font-size: 13px;" type="button">▶️ Lanjutkan Sesi</button>
           <button id="btn-clear-session" class="mini-btn" style="background: #475569;" type="button">Ganti Akun</button>
@@ -130,7 +130,17 @@
       <div class="teacher-btn-grid">
         <button id="btn-summon" class="mini-btn" type="button">📣 Panggil Semua Siswa</button>
         <button id="btn-manage-pillars" class="mini-btn btn-blue" type="button">🏛️ Atur Link Pilar Mapel</button>
+        <button id="btn-manage-quizzes" class="mini-btn" style="background: #7c3aed;" type="button">📝 Kelola Soal Kuis</button>
         <button id="btn-export-csv" class="mini-btn" type="button">📥 Unduh Nilai CSV</button>
+      </div>
+
+      <!-- Siaran Buka Web Mapel Serentak -->
+      <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(167, 139, 250, 0.35); border-radius: 10px; padding: 8px; margin-top: 6px;">
+        <div style="font-size: 11px; font-weight: 700; color: #c4b5fd; margin-bottom: 5px;">🌐 Buka Web Mapel Serentak di Siswa</div>
+        <div style="display: flex; gap: 5px;">
+          <select id="broadcast-pillar-select" style="flex: 1; padding: 5px; border-radius: 6px; background: #1e293b; color: #fff; border: 1px solid #475569; font-size: 11px;"></select>
+          <button id="btn-broadcast-pillar" class="mini-btn btn-blue" type="button">Buka</button>
+        </div>
       </div>
 
       <!-- Kontrol Kuis Serentak Bertahap (Dengan Tombol Next) -->
@@ -205,16 +215,80 @@
       <div class="modal-header">
         <div>
           <h2 id="quiz-title">Kuis EduVenture</h2>
-          <span id="quiz-progress-badge" style="font-size: 12px; color: #38bdf8; font-weight: 600;"></span>
+          <span id="quiz-progress-badge" style="font-size: 12px; color: #2563eb; font-weight: 700;"></span>
         </div>
         <button id="close-quiz" class="close-btn" type="button">&times;</button>
       </div>
       <p id="quiz-question">Pertanyaan akan muncul di sini...</p>
       <div id="quiz-options"></div>
       <p id="quiz-feedback"></p>
-      <p id="quiz-wait-notice" class="hidden" style="text-align: center; color: #fde047; font-size: 13px; margin-top: 10px;">
+      <p id="quiz-wait-notice" class="hidden" style="text-align: center; color: #b45309; background: #fef3c7; padding: 8px; border-radius: 8px; font-size: 13px; margin-top: 10px;">
         ⏳ Jawaban tercatat! Menunggu guru menekan <strong>Soal Selanjutnya (Next)</strong>...
       </p>
+    </div>
+  </div>
+
+  <!-- Modal Podium Peringkat Akhir Kuis Live -->
+  <div id="podium-modal" class="modal hidden">
+    <div class="modal-content" style="text-align: center; max-width: 520px;">
+      <div class="modal-header">
+        <h2>🏆 Podium Juara Kelas</h2>
+        <button id="close-podium" class="close-btn" type="button">&times;</button>
+      </div>
+      <p style="font-size: 13px; color: #64748b; margin-bottom: 16px;">Hasil akhir perolehan poin setelah Kuis Serentak selesai!</p>
+      <div id="podium-container" class="podium-container"></div>
+      <button id="ok-podium" class="primary-btn" style="margin-top: 16px;" type="button">Lanjut Eksplorasi 🎉</button>
+    </div>
+  </div>
+
+  <!-- Modal Editor Soal Kuis (Khusus Guru) -->
+  <div id="quiz-editor-modal" class="modal hidden">
+    <div class="modal-content" style="max-width: 680px;">
+      <div class="modal-header">
+        <h2>📝 Kelola Bank Soal Kuis (Supabase)</h2>
+        <button id="close-quiz-editor" class="close-btn" type="button">&times;</button>
+      </div>
+
+      <!-- Form Tambah / Edit Soal -->
+      <div style="background: #f1f5f9; border: 1px solid #cbd5e1; border-radius: 10px; padding: 12px; margin-bottom: 14px;">
+        <h4 id="qe-form-title" style="margin-bottom: 8px; color: #1e293b;">➕ Tambah Soal Baru</h4>
+        <input type="hidden" id="qe-id" value="" />
+        <div class="form-group">
+          <label>Topik Kuis</label>
+          <select id="qe-topic">
+            <option value="Matematika">Matematika</option>
+            <option value="Sejarah & Sains">Sejarah & Sains</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>Pertanyaan</label>
+          <input type="text" id="qe-question" placeholder="Tulis pertanyaan kuis di sini..." />
+        </div>
+        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 10px;">
+          <input type="text" id="qe-opt-0" placeholder="Pilihan A" style="padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;" />
+          <input type="text" id="qe-opt-1" placeholder="Pilihan B" style="padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;" />
+          <input type="text" id="qe-opt-2" placeholder="Pilihan C" style="padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;" />
+          <input type="text" id="qe-opt-3" placeholder="Pilihan D" style="padding: 8px; border-radius: 6px; border: 1px solid #cbd5e1;" />
+        </div>
+        <div class="form-group">
+          <label>Jawaban Benar</label>
+          <select id="qe-answer">
+            <option value="0">Pilihan A</option>
+            <option value="1">Pilihan B</option>
+            <option value="2">Pilihan C</option>
+            <option value="3">Pilihan D</option>
+          </select>
+        </div>
+        <div style="display: flex; gap: 8px;">
+          <button id="qe-save-btn" class="primary-btn" type="button">💾 Simpan Soal ke Database</button>
+          <button id="qe-cancel-edit" class="mini-btn hidden" style="background: #64748b;" type="button">Batal Edit</button>
+        </div>
+        <p id="qe-status" style="font-size: 13px; font-weight: 600; margin-top: 8px;"></p>
+      </div>
+
+      <!-- Daftar Soal Tersimpan di Database -->
+      <h4 style="margin-bottom: 8px; color: #334155;">📚 Daftar Soal di Database Supabase</h4>
+      <div id="qe-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto;"></div>
     </div>
   </div>
 

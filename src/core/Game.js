@@ -49,6 +49,8 @@ export class Game {
       onChat: (text) => this.network.sendChat(text),
       onSummonStudents: () => this._summonStudents(),
       onOpenPillarEditor: () => this._openPillarEditor(),
+      onOpenQuizEditor: () => this._openQuizEditor(),
+      onShowPodium: (topStudents) => this._showPodiumModal(topStudents),
     });
 
     this.lobby = new LobbyUI(this.network, (roomCode, userMeta) => {
@@ -106,6 +108,7 @@ export class Game {
 
     const pillars = await this.network.fetchKnowledgePillars();
     this.sceneFactory.knowledgeHallModel?.updatePillarsData(pillars);
+    this.hud.populatePillarBroadcastSelect(pillars);
 
     await this.network.connect(roomCode, userMeta, {
       onPresenceSync: (users) => this._syncRemotePlayers(users),
@@ -170,9 +173,22 @@ export class Game {
   async _handleTeacherCommand(payload) {
     if (payload.cmdType === 'broadcast_msg') {
       this.hud.showBanner(`📢 Guru: ${payload.text}`);
+    } else if (payload.cmdType === 'open_pillar_web') {
+      const pillars = this.sceneFactory.knowledgeHallModel?.pillarsData || [];
+      const target = pillars.find((p) => p.pillar_index === payload.pillarIndex);
+      if (target) {
+        if (document.pointerLockElement) document.exitPointerLock();
+        this._openSubjectWebModal({
+          pillarIndex: target.pillar_index,
+          subjectName: target.subject_name,
+          description: target.description,
+          webUrl: target.web_url,
+        });
+      }
     } else if (payload.cmdType === 'start_live_quiz') {
       const topic = payload.topic || 'Matematika';
       const idx = payload.questionIndex ?? 0;
+      this.liveQuizCache = {}; // Muat ulang soal terbaru dari Supabase
       this.hud.showBanner(`⚡ Kuis Live (${topic}) dimulai oleh Guru!`);
       await this._openLiveQuizQuestion(topic, idx);
     } else if (payload.cmdType === 'next_live_quiz') {
@@ -184,8 +200,12 @@ export class Game {
       document.getElementById('quiz-modal')?.classList.add('hidden');
       document.getElementById('quiz-wait-notice')?.classList.add('hidden');
       this.hud.showBanner('🏁 Kuis Serentak telah diakhiri oleh Guru!');
+      if (payload.topStudents) {
+        this._showPodiumModal(payload.topStudents);
+      }
     } else if (payload.cmdType === 'pillars_updated' && payload.pillars) {
       this.sceneFactory.knowledgeHallModel?.updatePillarsData(payload.pillars);
+      this.hud.populatePillarBroadcastSelect(payload.pillars);
       this.hud.showBanner('🏛️ Guru memperbarui link materi di Gedung Pilar Pengetahuan!');
     } else if (payload.cmdType === 'summon' && this.localPlayer?.role === 'student') {
       this.localPlayer.position.set(
@@ -195,6 +215,42 @@ export class Game {
       );
       this.hud.showBanner('📣 Guru memanggilmu untuk berkumpul!');
     }
+  }
+
+  _showPodiumModal(topStudents) {
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+    const modal = document.getElementById('podium-modal');
+    const container = document.getElementById('podium-container');
+    if (!modal || !container) return;
+
+    const first = topStudents[0] || { name: '-', score: 0 };
+    const second = topStudents[1] || { name: '-', score: 0 };
+    const third = topStudents[2] || { name: '-', score: 0 };
+
+    container.innerHTML = `
+      <div class="podium-step podium-2">
+        <div class="podium-medal">🥈</div>
+        <div class="podium-name">${second.name}</div>
+        <div class="podium-score">⭐ ${second.score}</div>
+        <div class="podium-bar">2</div>
+      </div>
+      <div class="podium-step podium-1">
+        <div class="podium-medal">🥇</div>
+        <div class="podium-name">${first.name}</div>
+        <div class="podium-score">⭐ ${first.score}</div>
+        <div class="podium-bar">1</div>
+      </div>
+      <div class="podium-step podium-3">
+        <div class="podium-medal">🥉</div>
+        <div class="podium-name">${third.name}</div>
+        <div class="podium-score">⭐ ${third.score}</div>
+        <div class="podium-bar">3</div>
+      </div>
+    `;
+
+    modal.classList.remove('hidden');
   }
 
   async _addScore(points) {
@@ -248,17 +304,15 @@ export class Game {
     const h = mapCanvas.height;
     const cx = w / 2;
     const cy = h / 2;
-    const scale = 1.25; // 1 meter dunia = 1.25 px di radar
+    const scale = 1.25;
 
     ctx.clearRect(0, 0, w, h);
 
-    // Latar radar
     ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
     ctx.beginPath();
     ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
     ctx.fill();
 
-    // Garis sumbu jalan utama
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
     ctx.lineWidth = 4;
     ctx.beginPath();
@@ -268,7 +322,6 @@ export class Game {
     ctx.lineTo(w - 8, cy);
     ctx.stroke();
 
-    // Titik gedung penting
     const landmarks = [
       { pos: gameConfig.buildings.knowledgeHall.position, color: '#38bdf8', r: 5 },
       { pos: gameConfig.buildings.house.position, color: '#f97316', r: 4 },
@@ -285,7 +338,6 @@ export class Game {
       ctx.fill();
     }
 
-    // Pemain lain (Guru merah, Siswa biru muda)
     for (const [id, p] of this.playerManager.players.entries()) {
       if (id === this.network.localId) continue;
       const px = cx + p.position.x * scale;
@@ -296,7 +348,6 @@ export class Game {
       ctx.fill();
     }
 
-    // Posisi pemain lokal (Panah hijau terang)
     const lx = cx + this.localPlayer.position.x * scale;
     const lz = cy + this.localPlayer.position.z * scale;
     ctx.save();
@@ -494,9 +545,93 @@ export class Game {
     modal.classList.remove('hidden');
   }
 
+  async _openQuizEditor() {
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+    const modal = document.getElementById('quiz-editor-modal');
+    this._resetQuizEditorForm();
+    modal.classList.remove('hidden');
+    await this._refreshQuizEditorList();
+  }
+
+  _resetQuizEditorForm() {
+    document.getElementById('qe-form-title').textContent = '➕ Tambah Soal Baru';
+    document.getElementById('qe-id').value = '';
+    document.getElementById('qe-question').value = '';
+    document.getElementById('qe-opt-0').value = '';
+    document.getElementById('qe-opt-1').value = '';
+    document.getElementById('qe-opt-2').value = '';
+    document.getElementById('qe-opt-3').value = '';
+    document.getElementById('qe-answer').value = '0';
+    document.getElementById('qe-status').textContent = '';
+    document.getElementById('qe-cancel-edit').classList.add('hidden');
+  }
+
+  async _refreshQuizEditorList() {
+    const listEl = document.getElementById('qe-list');
+    listEl.innerHTML = '<p style="font-size: 13px; color: #64748b;">Memuat daftar soal...</p>';
+
+    const rows = await this.network.fetchAllDatabaseQuizzes();
+    if (!rows.length) {
+      listEl.innerHTML =
+        '<p style="font-size: 13px; color: #64748b;">Belum ada soal tersimpan di tabel quiz_questions Supabase (saat ini memakai soal bawaan). Tambahkan soal baru di atas!</p>';
+      return;
+    }
+
+    listEl.innerHTML = rows
+      .map(
+        (row) => `
+      <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
+        <div style="font-size: 13px;">
+          <span style="background: #dbeafe; color: #1d4ed8; font-weight: 700; padding: 2px 7px; border-radius: 6px; font-size: 11px;">${row.topic}</span>
+          <p style="font-weight: 600; margin: 5px 0;">${row.question}</p>
+          <p style="font-size: 12px; color: #16a34a;">Jawaban Benar: ${String.fromCharCode(65 + row.answer_index)}. ${row.options?.[row.answer_index] || ''}</p>
+        </div>
+        <div style="display: flex; gap: 4px; flex-shrink: 0;">
+          <button class="mini-btn btn-blue qe-edit-btn" data-id="${row.id}" type="button">Edit</button>
+          <button class="mini-btn qe-del-btn" data-id="${row.id}" style="background: #dc2626;" type="button">Hapus</button>
+        </div>
+      </div>
+    `
+      )
+      .join('');
+
+    listEl.querySelectorAll('.qe-edit-btn').forEach((btn) => {
+      btn.addEventListener('click', () => {
+        const item = rows.find((r) => String(r.id) === btn.dataset.id);
+        if (!item) return;
+        document.getElementById('qe-form-title').textContent = `✏️ Edit Soal #${item.id}`;
+        document.getElementById('qe-id').value = item.id;
+        document.getElementById('qe-topic').value = item.topic;
+        document.getElementById('qe-question').value = item.question;
+        document.getElementById('qe-opt-0').value = item.options?.[0] || '';
+        document.getElementById('qe-opt-1').value = item.options?.[1] || '';
+        document.getElementById('qe-opt-2').value = item.options?.[2] || '';
+        document.getElementById('qe-opt-3').value = item.options?.[3] || '';
+        document.getElementById('qe-answer').value = String(item.answer_index ?? 0);
+        document.getElementById('qe-cancel-edit').classList.remove('hidden');
+      });
+    });
+
+    listEl.querySelectorAll('.qe-del-btn').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        const ok = await this.network.deleteQuizQuestion(btn.dataset.id);
+        if (ok) {
+          this.liveQuizCache = {};
+          await this._refreshQuizEditorList();
+        }
+      });
+    });
+  }
+
   _setupInteractionModals() {
     const quizModal = document.getElementById('quiz-modal');
     const closeQuiz = document.getElementById('close-quiz');
+
+    const podiumModal = document.getElementById('podium-modal');
+    document.getElementById('close-podium')?.addEventListener('click', () => podiumModal?.classList.add('hidden'));
+    document.getElementById('ok-podium')?.addEventListener('click', () => podiumModal?.classList.add('hidden'));
 
     const infoModal = document.getElementById('info-modal');
     const infoTitle = document.getElementById('info-title');
@@ -511,6 +646,51 @@ export class Game {
     const pillarEditorModal = document.getElementById('pillar-editor-modal');
     const closePillarEditor = document.getElementById('close-pillar-editor');
     const savePillarsBtn = document.getElementById('save-pillars-btn');
+
+    const quizEditorModal = document.getElementById('quiz-editor-modal');
+    document.getElementById('close-quiz-editor')?.addEventListener('click', () => quizEditorModal?.classList.add('hidden'));
+    document.getElementById('qe-cancel-edit')?.addEventListener('click', () => this._resetQuizEditorForm());
+    document.getElementById('qe-save-btn')?.addEventListener('click', async () => {
+      const id = document.getElementById('qe-id').value;
+      const topic = document.getElementById('qe-topic').value;
+      const question = document.getElementById('qe-question').value.trim();
+      const options = [
+        document.getElementById('qe-opt-0').value.trim(),
+        document.getElementById('qe-opt-1').value.trim(),
+        document.getElementById('qe-opt-2').value.trim(),
+        document.getElementById('qe-opt-3').value.trim(),
+      ];
+      const answer_index = Number(document.getElementById('qe-answer').value);
+      const statusEl = document.getElementById('qe-status');
+
+      if (!question || options.some((o) => !o)) {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = '⚠️ Pertanyaan dan semua pilihan A-D wajib diisi!';
+        return;
+      }
+
+      statusEl.style.color = '#2563eb';
+      statusEl.textContent = 'Menyimpan soal ke Supabase...';
+
+      const ok = await this.network.saveQuizQuestion({
+        id: id || null,
+        topic,
+        question,
+        options,
+        answer_index,
+      });
+
+      if (ok) {
+        this.liveQuizCache = {};
+        this._resetQuizEditorForm();
+        statusEl.style.color = '#16a34a';
+        statusEl.textContent = '✅ Soal berhasil disimpan ke database!';
+        await this._refreshQuizEditorList();
+      } else {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = '❌ Gagal menyimpan soal. Periksa izin RLS tabel quiz_questions di Supabase.';
+      }
+    });
 
     const promptEl = document.getElementById('interact-prompt');
     const btnInteract = document.getElementById('btn-interact');
@@ -571,6 +751,7 @@ export class Game {
       const ok = await this.network.saveKnowledgePillars(updated);
       if (ok) {
         this.sceneFactory.knowledgeHallModel?.updatePillarsData(updated);
+        this.hud.populatePillarBroadcastSelect(updated);
         statusEl.style.color = '#16a34a';
         statusEl.textContent = '✅ Berhasil disimpan & diperbarui untuk seluruh kelas!';
         setTimeout(() => pillarEditorModal.classList.add('hidden'), 1200);

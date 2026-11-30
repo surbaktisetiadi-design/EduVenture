@@ -21,7 +21,7 @@ export class NetworkManager {
     this.roomCode = roomCode.toUpperCase();
     this.userMeta = userMeta;
 
-    this.channel = supabase.channel(`eduventure-v4:${this.roomCode}`, {
+    this.channel = supabase.channel(`eduventure-v5:${this.roomCode}`, {
       config: { presence: { key: this.localId } },
     });
 
@@ -108,16 +108,57 @@ export class NetworkManager {
     const { data, error } = await supabase
       .from('quiz_questions')
       .select('*')
-      .eq('topic', topic);
+      .eq('topic', topic)
+      .order('id', { ascending: true });
 
     if (!error && data && data.length > 0) {
       return data.map((row) => ({
+        id: row.id,
         q: row.question,
         options: row.options,
         answer: row.answer_index,
       }));
     }
     return gameConfig.quizzes[topic] || [];
+  }
+
+  async fetchAllDatabaseQuizzes() {
+    const { data, error } = await supabase
+      .from('quiz_questions')
+      .select('*')
+      .order('topic', { ascending: true })
+      .order('id', { ascending: true });
+
+    if (error) {
+      console.warn('Gagal memuat daftar kuis:', error);
+      return [];
+    }
+    return data || [];
+  }
+
+  async saveQuizQuestion(quizItem) {
+    const payload = {
+      topic: quizItem.topic,
+      question: quizItem.question,
+      options: quizItem.options,
+      answer_index: quizItem.answer_index,
+    };
+
+    if (quizItem.id) {
+      const { error } = await supabase
+        .from('quiz_questions')
+        .update(payload)
+        .eq('id', quizItem.id);
+      return !error;
+    } else {
+      const { error } = await supabase.from('quiz_questions').insert(payload);
+      return !error;
+    }
+  }
+
+  async deleteQuizQuestion(id) {
+    const { error } = await supabase.from('quiz_questions').delete().eq('id', id);
+    return !error;
   }
 
   async fetchKnowledgePillars() {
