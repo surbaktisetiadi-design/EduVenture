@@ -42,6 +42,7 @@ export class Game {
     this.network = new NetworkManager();
     this.lastNetworkSync = 0;
     this.visitedPillars = new Set();
+    this.liveQuizCache = {};
 
     this.hud = new HudUI(this.network, {
       onEmote: (text, isRaiseHand) => this._handleEmote(text, isRaiseHand),
@@ -80,6 +81,9 @@ export class Game {
       z: gameConfig.player.spawnPosition.z + (Math.random() - 0.5) * 3,
     };
 
+    this.score = userMeta.score || 0;
+    document.getElementById('score-val').textContent = String(this.score);
+
     this.localPlayer = new LocalPlayer(
       this.network.localId,
       userMeta.name,
@@ -100,7 +104,6 @@ export class Game {
     this.input.enabled = true;
     this.hud.init(roomCode, userMeta);
 
-    // Muat data link web mata pelajaran dari Supabase
     const pillars = await this.network.fetchKnowledgePillars();
     this.sceneFactory.knowledgeHallModel?.updatePillarsData(pillars);
 
@@ -116,6 +119,10 @@ export class Game {
       },
       onTeacherCommand: (payload) => this._handleTeacherCommand(payload),
     });
+
+    if (this.score > 0) {
+      await this.network.updateScore(this.score);
+    }
   }
 
   _syncRemotePlayers(users) {
@@ -160,12 +167,23 @@ export class Game {
     this.hud.showBanner('📣 Memanggil seluruh siswa ke lokasimu...');
   }
 
-  _handleTeacherCommand(payload) {
+  async _handleTeacherCommand(payload) {
     if (payload.cmdType === 'broadcast_msg') {
       this.hud.showBanner(`📢 Guru: ${payload.text}`);
     } else if (payload.cmdType === 'start_live_quiz') {
-      this.hud.showBanner('⚡ Kuis Serentak dimulai oleh Guru!');
-      this._openQuizByTopic(Math.random() > 0.5 ? 'Matematika' : 'Sejarah & Sains');
+      const topic = payload.topic || 'Matematika';
+      const idx = payload.questionIndex ?? 0;
+      this.hud.showBanner(`⚡ Kuis Live (${topic}) dimulai oleh Guru!`);
+      await this._openLiveQuizQuestion(topic, idx);
+    } else if (payload.cmdType === 'next_live_quiz') {
+      const topic = payload.topic || 'Matematika';
+      const idx = payload.questionIndex ?? 0;
+      this.hud.showBanner(`⏭️ Guru melanjutkan ke Soal ${idx + 1}!`);
+      await this._openLiveQuizQuestion(topic, idx);
+    } else if (payload.cmdType === 'end_live_quiz') {
+      document.getElementById('quiz-modal')?.classList.add('hidden');
+      document.getElementById('quiz-wait-notice')?.classList.add('hidden');
+      this.hud.showBanner('🏁 Kuis Serentak telah diakhiri oleh Guru!');
     } else if (payload.cmdType === 'pillars_updated' && payload.pillars) {
       this.sceneFactory.knowledgeHallModel?.updatePillarsData(payload.pillars);
       this.hud.showBanner('🏛️ Guru memperbarui link materi di Gedung Pilar Pengetahuan!');
@@ -182,6 +200,7 @@ export class Game {
   async _addScore(points) {
     this.score += points;
     document.getElementById('score-val').textContent = String(this.score);
+    LobbyUI.updateSavedScore(this.score);
     if (this.localPlayer) {
       this.localPlayer.updateNameTag(this.score);
       await this.network.updateScore(this.score);
@@ -200,6 +219,7 @@ export class Game {
       });
 
       this._checkInteractions();
+      this._renderMinimap();
 
       this.lastNetworkSync += dt;
       if (this.lastNetworkSync >= 0.08) {
@@ -218,6 +238,78 @@ export class Game {
 
   render() {
     this.renderer.render(this.scene);
+  }
+
+  _renderMinimap() {
+    const mapCanvas = document.getElementById('minimap-canvas');
+    if (!mapCanvas || !this.localPlayer) return;
+    const ctx = mapCanvas.getContext('2d');
+    const w = mapCanvas.width;
+    const h = mapCanvas.height;
+    const cx = w / 2;
+    const cy = h / 2;
+    const scale = 1.25; // 1 meter dunia = 1.25 px di radar
+
+    ctx.clearRect(0, 0, w, h);
+
+    // Latar radar
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.84)';
+    ctx.beginPath();
+    ctx.arc(cx, cy, cx - 2, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Garis sumbu jalan utama
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(cx, 8);
+    ctx.lineTo(cx, h - 8);
+    ctx.moveTo(8, cy);
+    ctx.lineTo(w - 8, cy);
+    ctx.stroke();
+
+    // Titik gedung penting
+    const landmarks = [
+      { pos: gameConfig.buildings.knowledgeHall.position, color: '#38bdf8', r: 5 },
+      { pos: gameConfig.buildings.house.position, color: '#f97316', r: 4 },
+      { pos: gameConfig.buildings.museum.position, color: '#a855f7', r: 4 },
+      { pos: gameConfig.buildings.gazebo.position, color: '#22c55e', r: 3.5 },
+      { pos: gameConfig.buildings.pond.position, color: '#0ea5e9', r: 3.5 },
+    ];
+    for (const lm of landmarks) {
+      const mx = cx + lm.pos.x * scale;
+      const mz = cy + lm.pos.z * scale;
+      ctx.fillStyle = lm.color;
+      ctx.beginPath();
+      ctx.arc(mx, mz, lm.r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Pemain lain (Guru merah, Siswa biru muda)
+    for (const [id, p] of this.playerManager.players.entries()) {
+      if (id === this.network.localId) continue;
+      const px = cx + p.position.x * scale;
+      const pz = cy + p.position.z * scale;
+      ctx.fillStyle = p.role === 'teacher' ? '#ef4444' : '#60a5fa';
+      ctx.beginPath();
+      ctx.arc(px, pz, p.role === 'teacher' ? 4.5 : 3.2, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Posisi pemain lokal (Panah hijau terang)
+    const lx = cx + this.localPlayer.position.x * scale;
+    const lz = cy + this.localPlayer.position.z * scale;
+    ctx.save();
+    ctx.translate(lx, lz);
+    ctx.rotate(-this.localPlayer.rotationY);
+    ctx.fillStyle = '#4ade80';
+    ctx.beginPath();
+    ctx.moveTo(0, 6);
+    ctx.lineTo(-4, -4);
+    ctx.lineTo(4, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
   }
 
   _checkInteractions() {
@@ -274,25 +366,60 @@ export class Game {
     }
   }
 
+  async _openLiveQuizQuestion(topic, questionIndex) {
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+
+    if (!this.liveQuizCache[topic]) {
+      this.liveQuizCache[topic] = await this.network.fetchQuizzesByTopic(topic);
+    }
+    const list = this.liveQuizCache[topic] || [];
+    if (!list.length) return;
+
+    const safeIndex = Math.min(questionIndex, list.length - 1);
+    const item = list[safeIndex];
+
+    this._renderQuizModal({
+      title: `⚡ Kuis Live: ${topic}`,
+      progressText: `Soal ${safeIndex + 1} dari ${list.length} (Dipandu Guru)`,
+      item,
+      isLiveControlled: true,
+    });
+  }
+
   async _openQuizByTopic(topic) {
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
 
-    const quizModal = document.getElementById('quiz-modal');
-    const quizTitle = document.getElementById('quiz-title');
-    const quizQuestion = document.getElementById('quiz-question');
-    const quizOptions = document.getElementById('quiz-options');
-    const quizFeedback = document.getElementById('quiz-feedback');
-
     const list = await this.network.fetchQuizzesByTopic(topic);
     if (!list.length) return;
 
     const item = list[Math.floor(Math.random() * list.length)];
-    quizTitle.textContent = `Kuis ${topic}`;
+    this._renderQuizModal({
+      title: `Kuis ${topic}`,
+      progressText: 'Latihan Mandiri',
+      item,
+      isLiveControlled: false,
+    });
+  }
+
+  _renderQuizModal({ title, progressText, item, isLiveControlled }) {
+    const quizModal = document.getElementById('quiz-modal');
+    const quizTitle = document.getElementById('quiz-title');
+    const progressBadge = document.getElementById('quiz-progress-badge');
+    const quizQuestion = document.getElementById('quiz-question');
+    const quizOptions = document.getElementById('quiz-options');
+    const quizFeedback = document.getElementById('quiz-feedback');
+    const waitNotice = document.getElementById('quiz-wait-notice');
+
+    quizTitle.textContent = title;
+    if (progressBadge) progressBadge.textContent = progressText;
     quizQuestion.textContent = item.q;
     quizFeedback.textContent = '';
     quizOptions.innerHTML = '';
+    if (waitNotice) waitNotice.classList.add('hidden');
 
     item.options.forEach((opt, idx) => {
       const btn = document.createElement('button');
@@ -308,6 +435,9 @@ export class Game {
           quizFeedback.textContent = `❌ Kurang tepat. Jawaban yang benar: ${item.options[item.answer]}`;
         }
         Array.from(quizOptions.children).forEach((b) => (b.disabled = true));
+        if (isLiveControlled && waitNotice) {
+          waitNotice.classList.remove('hidden');
+        }
       };
       quizOptions.appendChild(btn);
     });
@@ -329,7 +459,6 @@ export class Game {
 
     webModal.classList.remove('hidden');
 
-    // Beri poin literasi sekali per pilar saat siswa membuka materinya
     if (!this.visitedPillars.has(zone.pillarIndex)) {
       this.visitedPillars.add(zone.pillarIndex);
       this._addScore(15);

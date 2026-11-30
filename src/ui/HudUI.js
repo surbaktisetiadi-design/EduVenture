@@ -1,8 +1,15 @@
+import { gameConfig } from '../config/gameConfig.js';
+import { LobbyUI } from './LobbyUI.js';
+
 export class HudUI {
   constructor(networkManager, handlers) {
     this.network = networkManager;
     this.handlers = handlers;
     this.onlineUsers = [];
+
+    this.liveQuizActive = false;
+    this.liveQuizTopic = 'Matematika';
+    this.liveQuizIndex = 0;
 
     this.uiLayer = document.getElementById('ui-layer');
     this.teacherPanel = document.getElementById('teacher-panel');
@@ -31,13 +38,100 @@ export class HudUI {
       });
     });
 
+    // Tombol Layar Penuh & Keluar Sesi
+    const btnFullscreen = document.getElementById('btn-fullscreen-toggle');
+    if (btnFullscreen) {
+      btnFullscreen.addEventListener('click', async () => {
+        if (!document.fullscreenElement) {
+          await document.documentElement.requestFullscreen?.();
+          await screen.orientation?.lock?.('landscape').catch(() => {});
+        } else {
+          await document.exitFullscreen?.();
+        }
+      });
+    }
+
+    const btnLogout = document.getElementById('btn-logout');
+    if (btnLogout) {
+      btnLogout.addEventListener('click', () => {
+        LobbyUI.clearSession();
+        window.location.reload();
+      });
+    }
+
     document.getElementById('btn-summon').addEventListener('click', () => {
       this.handlers.onSummonStudents();
     });
 
-    document.getElementById('btn-live-quiz').addEventListener('click', () => {
-      this.network.sendTeacherCommand('start_live_quiz');
-      this.showBanner('⚡ Kuis Serentak dimulai untuk seluruh kelas!');
+    // Kontrol Kuis Live Bertahap (Mulai -> Next -> Akhiri)
+    const btnStartQuiz = document.getElementById('btn-live-quiz');
+    const btnNextQuiz = document.getElementById('btn-next-quiz');
+    const btnEndQuiz = document.getElementById('btn-end-quiz');
+    const topicSelect = document.getElementById('live-quiz-topic');
+    const statusLabel = document.getElementById('live-quiz-status');
+
+    btnStartQuiz.addEventListener('click', () => {
+      this.liveQuizTopic = topicSelect ? topicSelect.value : 'Matematika';
+      const questions = gameConfig.quizzes[this.liveQuizTopic] || [];
+      if (!questions.length) return;
+
+      this.liveQuizActive = true;
+      this.liveQuizIndex = 0;
+
+      this.network.sendTeacherCommand('start_live_quiz', {
+        topic: this.liveQuizTopic,
+        questionIndex: 0,
+        totalQuestions: questions.length,
+      });
+
+      btnStartQuiz.classList.add('hidden');
+      btnNextQuiz.classList.remove('hidden');
+      btnEndQuiz.classList.remove('hidden');
+      if (topicSelect) topicSelect.disabled = true;
+
+      statusLabel.classList.remove('hidden');
+      statusLabel.textContent = `📌 Soal 1 dari ${questions.length} (${this.liveQuizTopic}) sedang tampil di siswa`;
+      this.showBanner(`⚡ Kuis Live (${this.liveQuizTopic}) Soal 1 dimulai!`);
+    });
+
+    btnNextQuiz.addEventListener('click', () => {
+      const questions = gameConfig.quizzes[this.liveQuizTopic] || [];
+      if (this.liveQuizIndex + 1 >= questions.length) {
+        this.showBanner('ℹ️ Ini sudah soal terakhir. Tekan "Akhiri" untuk menutup kuis.');
+        return;
+      }
+
+      this.liveQuizIndex += 1;
+      this.network.sendTeacherCommand('next_live_quiz', {
+        topic: this.liveQuizTopic,
+        questionIndex: this.liveQuizIndex,
+        totalQuestions: questions.length,
+      });
+
+      const currentNum = this.liveQuizIndex + 1;
+      statusLabel.textContent = `📌 Soal ${currentNum} dari ${questions.length} (${this.liveQuizTopic}) sedang tampil di siswa`;
+      if (currentNum >= questions.length) {
+        btnNextQuiz.textContent = '✅ Soal Terakhir';
+      }
+      this.showBanner(`⏭️ Guru melanjutkan ke Soal ${currentNum}!`);
+    });
+
+    btnEndQuiz.addEventListener('click', () => {
+      this.liveQuizActive = false;
+      this.liveQuizIndex = 0;
+
+      this.network.sendTeacherCommand('end_live_quiz', {
+        topic: this.liveQuizTopic,
+      });
+
+      btnStartQuiz.classList.remove('hidden');
+      btnNextQuiz.classList.add('hidden');
+      btnNextQuiz.textContent = '⏭️ Soal Selanjutnya (Next)';
+      btnEndQuiz.classList.add('hidden');
+      if (topicSelect) topicSelect.disabled = false;
+      statusLabel.classList.add('hidden');
+
+      this.showBanner('🏁 Kuis Serentak selesai! Peringkat kelas diperbarui.');
     });
 
     document.getElementById('btn-manage-pillars').addEventListener('click', () => {

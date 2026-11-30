@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>EduVenture 3D - Petualangan Edukasi Multiplayer</title>
+  <title>EduVenture 3D v5 - Petualangan Edukasi Multiplayer</title>
   <link rel="stylesheet" href="styles/main.css" />
   <script type="importmap">
     {
@@ -17,12 +17,30 @@
 <body>
   <canvas id="game-canvas"></canvas>
 
-  <!-- LAYAR MASUK (LOBBY MULTIPLAYER) -->
+  <!-- Peringatan Rotasi Layar untuk Perangkat Mobile Portrait -->
+  <div id="orientation-warning" class="orientation-warning hidden">
+    <div class="orientation-box">
+      <div style="font-size: 48px; margin-bottom: 10px;">📱🔄</div>
+      <h3>Putar Layar ke Posisi Miring (Landscape)</h3>
+      <p>Gunakan tampilan mendatar agar kontrol jalan dan pandangan 3D lebih luas.</p>
+    </div>
+  </div>
+
+  <!-- LAYAR MASUK (LOBBY MULTIPLAYER + SESI LOGIN) -->
   <div id="lobby-overlay" class="modal">
     <div class="modal-content lobby-box">
       <div class="lobby-header">
-        <h2>🎓 EduVenture 3D</h2>
+        <h2>🎓 EduVenture 3D <span style="font-size: 0.7em; background: #2563eb; padding: 2px 8px; border-radius: 99px;">v5</span></h2>
         <p>Pilih Peran & Karakter untuk Masuk ke Kelas Virtual</p>
+      </div>
+
+      <!-- Banner Sesi Tersimpan -->
+      <div id="saved-session-box" class="hidden" style="background: rgba(37, 99, 235, 0.2); border: 1px solid #3b82f6; border-radius: 12px; padding: 12px; margin-bottom: 14px; text-align: center;">
+        <p id="saved-session-text" style="margin: 0 0 8px 0; font-size: 14px; color: #dbeafe;"></p>
+        <div style="display: flex; gap: 8px; justify-content: center;">
+          <button id="btn-resume-session" class="primary-btn" style="padding: 8px 14px; font-size: 13px;" type="button">▶️ Lanjutkan Sesi</button>
+          <button id="btn-clear-session" class="mini-btn" style="background: #475569;" type="button">Ganti Akun</button>
+        </div>
       </div>
 
       <div class="tab-row">
@@ -84,7 +102,7 @@
       </div>
 
       <p id="lobby-error" class="error-msg hidden"></p>
-      <button id="btn-join-world" class="primary-btn" type="button">Masuk ke Dunia 3D 🚀</button>
+      <button id="btn-join-world" class="primary-btn" type="button">Masuk ke Dunia 3D (Full Screen) 🚀</button>
     </div>
   </div>
 
@@ -96,7 +114,12 @@
       <div id="score-box" class="badge">⭐ Skor: <span id="score-val">0</span></div>
       <div id="online-box" class="badge">👥 Online: 1</div>
       <div id="location-box" class="badge">📍 Taman EduVenture</div>
+      <button id="btn-fullscreen-toggle" class="badge" style="cursor: pointer; border: 1px solid rgba(255,255,255,0.25);" type="button" title="Layar Penuh">⛶ Layar Penuh</button>
+      <button id="btn-logout" class="badge" style="cursor: pointer; background: rgba(220, 38, 38, 0.85); border: none;" type="button" title="Keluar & Ganti Akun">🚪 Keluar</button>
     </div>
+
+    <!-- Minimap Radar -->
+    <canvas id="minimap-canvas" width="140" height="140" title="Radar Peta EduVenture"></canvas>
 
     <!-- Pengumuman Mengambang dari Guru -->
     <div id="broadcast-banner" class="broadcast-banner hidden"></div>
@@ -106,11 +129,28 @@
       <h3>📋 Panel Pantau Guru</h3>
       <div class="teacher-btn-grid">
         <button id="btn-summon" class="mini-btn" type="button">📣 Panggil Semua Siswa</button>
-        <button id="btn-live-quiz" class="mini-btn btn-green" type="button">⚡ Kuis Serentak</button>
         <button id="btn-manage-pillars" class="mini-btn btn-blue" type="button">🏛️ Atur Link Pilar Mapel</button>
         <button id="btn-export-csv" class="mini-btn" type="button">📥 Unduh Nilai CSV</button>
       </div>
-      <div class="broadcast-row">
+
+      <!-- Kontrol Kuis Serentak Bertahap (Dengan Tombol Next) -->
+      <div style="background: rgba(15, 23, 42, 0.65); border: 1px solid rgba(56, 189, 248, 0.35); border-radius: 10px; padding: 8px; margin-top: 8px;">
+        <div style="font-size: 12px; font-weight: 700; color: #7dd3fc; margin-bottom: 6px;">⚡ Kontrol Kuis Live Per Soal</div>
+        <select id="live-quiz-topic" style="width: 100%; padding: 6px; border-radius: 6px; margin-bottom: 6px; background: #1e293b; color: #fff; border: 1px solid #475569; font-size: 12px;">
+          <option value="Matematika">Topik: Matematika</option>
+          <option value="Sejarah & Sains">Topik: Sejarah & Sains</option>
+        </select>
+        <div style="display: flex; gap: 6px; flex-wrap: wrap;">
+          <button id="btn-live-quiz" class="mini-btn btn-green" style="flex: 1;" type="button">▶️ Mulai Soal 1</button>
+          <button id="btn-next-quiz" class="mini-btn btn-blue hidden" style="flex: 1;" type="button">⏭️ Soal Selanjutnya (Next)</button>
+          <button id="btn-end-quiz" class="mini-btn hidden" style="background: #dc2626;" type="button">🏁 Akhiri</button>
+        </div>
+        <div id="live-quiz-status" class="hidden" style="font-size: 11px; color: #fde047; margin-top: 6px;">
+          Menampilkan Soal 1 • Menunggu jawaban siswa...
+        </div>
+      </div>
+
+      <div class="broadcast-row" style="margin-top: 8px;">
         <input type="text" id="broadcast-input" placeholder="Kirim pengumuman kelas..." />
         <button id="btn-broadcast" class="mini-btn" type="button">Kirim</button>
       </div>
@@ -122,7 +162,7 @@
 
     <div id="crosshair">+</div>
 
-    <!-- Prompt Interaksi (Kuis / NPC / Papan Pengumuman / Pilar Web Mapel) -->
+    <!-- Prompt Interaksi -->
     <div id="interact-prompt" class="hidden">
       Tekan <strong>[E]</strong> atau Ketuk untuk Berinteraksi
     </div>
@@ -159,16 +199,22 @@
     </div>
   </div>
 
-  <!-- Modal Kuis Edukasi -->
+  <!-- Modal Kuis Edukasi (Mandiri & Live Quiz Terkendali Guru) -->
   <div id="quiz-modal" class="modal hidden">
     <div class="modal-content">
       <div class="modal-header">
-        <h2 id="quiz-title">Kuis EduVenture</h2>
+        <div>
+          <h2 id="quiz-title">Kuis EduVenture</h2>
+          <span id="quiz-progress-badge" style="font-size: 12px; color: #38bdf8; font-weight: 600;"></span>
+        </div>
         <button id="close-quiz" class="close-btn" type="button">&times;</button>
       </div>
       <p id="quiz-question">Pertanyaan akan muncul di sini...</p>
       <div id="quiz-options"></div>
       <p id="quiz-feedback"></p>
+      <p id="quiz-wait-notice" class="hidden" style="text-align: center; color: #fde047; font-size: 13px; margin-top: 10px;">
+        ⏳ Jawaban tercatat! Menunggu guru menekan <strong>Soal Selanjutnya (Next)</strong>...
+      </p>
     </div>
   </div>
 
@@ -233,7 +279,7 @@
   <!-- Loading Screen -->
   <div id="loading-screen">
     <div class="loader-box">
-      <h1>🎓 EduVenture 3D</h1>
+      <h1>🎓 EduVenture 3D v5</h1>
       <p>Menyiapkan Dunia Edukasi Realistis, Gedung Pilar Mapel, NPC & Satwa...</p>
       <div class="progress-bar"><div class="progress-fill"></div></div>
     </div>

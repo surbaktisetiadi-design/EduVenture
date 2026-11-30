@@ -659,3 +659,46 @@ input, select, textarea {
   from { width: 0%; }
   to { width: 100%; }
 }
+/* Minimap Radar v5 */
+#minimap-canvas {
+  position: absolute;
+  top: 58px;
+  left: 14px;
+  width: 124px;
+  height: 124px;
+  border-radius: 50%;
+  border: 2px solid rgba(56, 189, 248, 0.65);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+  z-index: 12;
+}
+
+/* Pengingat Layar Miring untuk HP Portrait */
+.orientation-warning {
+  position: fixed;
+  inset: 0;
+  background: rgba(15, 23, 42, 0.94);
+  color: #f8fafc;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  padding: 24px;
+  z-index: 90;
+}
+
+.orientation-box {
+  max-width: 320px;
+}
+
+.orientation-box h3 {
+  font-size: 18px;
+  margin-bottom: 8px;
+  color: #38bdf8;
+}
+
+.orientation-box p {
+  font-size: 14px;
+  color: #cbd5e1;
+  line-height: 1.5;
+}
