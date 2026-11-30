@@ -109,7 +109,7 @@ export class NetworkManager {
       .from('quiz_questions')
       .select('*')
       .eq('topic', topic)
-      .order('id', { ascending: true });
+      .order('created_at', { ascending: true });
 
     if (!error && data && data.length > 0) {
       return data.map((row) => ({
@@ -127,7 +127,7 @@ export class NetworkManager {
       .from('quiz_questions')
       .select('*')
       .order('topic', { ascending: true })
-      .order('id', { ascending: true });
+      .order('created_at', { ascending: true });
 
     if (error) {
       console.warn('Gagal memuat daftar kuis:', error);
@@ -154,6 +154,19 @@ export class NetworkManager {
       const { error } = await supabase.from('quiz_questions').insert(payload);
       return !error;
     }
+  }
+
+  async bulkInsertQuizQuestions(quizItems) {
+    if (!quizItems || !quizItems.length) return false;
+    const payload = quizItems.map((item) => ({
+      topic: item.topic,
+      question: item.question,
+      options: item.options,
+      answer_index: item.answer_index,
+    }));
+
+    const { error } = await supabase.from('quiz_questions').insert(payload);
+    return !error;
   }
 
   async deleteQuizQuestion(id) {

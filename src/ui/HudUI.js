@@ -30,11 +30,24 @@ export class HudUI {
   }
 
   populatePillarBroadcastSelect(pillars) {
+    if (!pillars) return;
     const select = document.getElementById('broadcast-pillar-select');
-    if (!select || !pillars) return;
-    select.innerHTML = pillars
-      .map((p) => `<option value="${p.pillar_index}">Pilar ${p.pillar_index + 1}: ${p.subject_name}</option>`)
-      .join('');
+    if (select) {
+      select.innerHTML = pillars
+        .map((p) => `<option value="${p.pillar_index}">Pilar ${p.pillar_index + 1}: ${p.subject_name}</option>`)
+        .join('');
+    }
+
+    const quizTopicSelect = document.getElementById('live-quiz-topic');
+    if (quizTopicSelect) {
+      const topics = pillars.map((p) => p.subject_name);
+      Object.keys(gameConfig.quizzes || {}).forEach((t) => {
+        if (!topics.includes(t)) topics.push(t);
+      });
+      quizTopicSelect.innerHTML = topics
+        .map((t) => `<option value="${t}">Topik: ${t}</option>`)
+        .join('');
+    }
   }
 
   _bindEvents() {
@@ -93,7 +106,6 @@ export class HudUI {
       });
     }
 
-    // Kontrol Kuis Live Bertahap (Mulai -> Next -> Akhiri)
     const btnStartQuiz = document.getElementById('btn-live-quiz');
     const btnNextQuiz = document.getElementById('btn-next-quiz');
     const btnEndQuiz = document.getElementById('btn-end-quiz');
@@ -103,7 +115,10 @@ export class HudUI {
     btnStartQuiz.addEventListener('click', async () => {
       this.liveQuizTopic = topicSelect ? topicSelect.value : 'Matematika';
       const questions = await this.network.fetchQuizzesByTopic(this.liveQuizTopic);
-      if (!questions.length) return;
+      if (!questions.length) {
+        this.showBanner(`⚠️ Belum ada soal untuk topik "${this.liveQuizTopic}". Tambahkan dulu di Kelola Soal Kuis!`);
+        return;
+      }
 
       this.liveQuizActive = true;
       this.liveQuizIndex = 0;
@@ -163,7 +178,7 @@ export class HudUI {
 
       btnStartQuiz.classList.remove('hidden');
       btnNextQuiz.classList.add('hidden');
-      btnNextQuiz.textContent = '⏭️ Soal Selanjutnya (Next)';
+      btnNextQuiz.textContent = '⏭️ Soal Selanjutnya';
       btnEndQuiz.classList.add('hidden');
       if (topicSelect) topicSelect.disabled = false;
       statusLabel.classList.add('hidden');

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import * as XLSX from 'https://cdn.sheetjs.com/xlsx-0.20.3/package/xlsx.mjs';
 import { gameConfig } from '../config/gameConfig.js';
 import { EventBus } from './EventBus.js';
 import { ServiceLocator } from './ServiceLocator.js';
@@ -188,7 +189,7 @@ export class Game {
     } else if (payload.cmdType === 'start_live_quiz') {
       const topic = payload.topic || 'Matematika';
       const idx = payload.questionIndex ?? 0;
-      this.liveQuizCache = {}; // Muat ulang soal terbaru dari Supabase
+      this.liveQuizCache = {};
       this.hud.showBanner(`⚡ Kuis Live (${topic}) dimulai oleh Guru!`);
       await this._openLiveQuizQuestion(topic, idx);
     } else if (payload.cmdType === 'next_live_quiz') {
@@ -472,7 +473,8 @@ export class Game {
     quizOptions.innerHTML = '';
     if (waitNotice) waitNotice.classList.add('hidden');
 
-    item.options.forEach((opt, idx) => {
+    (item.options || []).forEach((opt, idx) => {
+      if (!opt) return;
       const btn = document.createElement('button');
       btn.className = 'quiz-option-btn';
       btn.textContent = `${String.fromCharCode(65 + idx)}. ${opt}`;
@@ -483,7 +485,7 @@ export class Game {
           this._addScore(100);
         } else {
           quizFeedback.style.color = '#dc2626';
-          quizFeedback.textContent = `❌ Kurang tepat. Jawaban yang benar: ${item.options[item.answer]}`;
+          quizFeedback.textContent = `❌ Kurang tepat. Jawaban yang benar: ${String.fromCharCode(65 + item.answer)}. ${item.options[item.answer]}`;
         }
         Array.from(quizOptions.children).forEach((b) => (b.disabled = true));
         if (isLiveControlled && waitNotice) {
@@ -545,11 +547,38 @@ export class Game {
     modal.classList.remove('hidden');
   }
 
+  _getAvailableQuizTopics() {
+    const pillars =
+      this.sceneFactory.knowledgeHallModel?.pillarsData ||
+      gameConfig.buildings.knowledgeHall.defaultPillars;
+    const topics = pillars.map((p) => p.subject_name);
+    Object.keys(gameConfig.quizzes || {}).forEach((t) => {
+      if (!topics.includes(t)) topics.push(t);
+    });
+    return topics;
+  }
+
+  _populateQuizEditorTopics(selectedTopic = '') {
+    const topicSelect = document.getElementById('qe-topic');
+    if (!topicSelect) return;
+    const topics = this._getAvailableQuizTopics();
+    if (selectedTopic && !topics.includes(selectedTopic)) {
+      topics.push(selectedTopic);
+    }
+    topicSelect.innerHTML = topics
+      .map((t) => `<option value="${t}">${t}</option>`)
+      .join('');
+    if (selectedTopic) {
+      topicSelect.value = selectedTopic;
+    }
+  }
+
   async _openQuizEditor() {
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
     const modal = document.getElementById('quiz-editor-modal');
+    this._populateQuizEditorTopics();
     this._resetQuizEditorForm();
     modal.classList.remove('hidden');
     await this._refreshQuizEditorList();
@@ -563,6 +592,7 @@ export class Game {
     document.getElementById('qe-opt-1').value = '';
     document.getElementById('qe-opt-2').value = '';
     document.getElementById('qe-opt-3').value = '';
+    document.getElementById('qe-opt-4').value = '';
     document.getElementById('qe-answer').value = '0';
     document.getElementById('qe-status').textContent = '';
     document.getElementById('qe-cancel-edit').classList.add('hidden');
@@ -570,45 +600,56 @@ export class Game {
 
   async _refreshQuizEditorList() {
     const listEl = document.getElementById('qe-list');
+    const countBadge = document.getElementById('qe-count-badge');
     listEl.innerHTML = '<p style="font-size: 13px; color: #64748b;">Memuat daftar soal...</p>';
 
     const rows = await this.network.fetchAllDatabaseQuizzes();
+    if (countBadge) countBadge.textContent = `${rows.length} soal`;
+
     if (!rows.length) {
       listEl.innerHTML =
-        '<p style="font-size: 13px; color: #64748b;">Belum ada soal tersimpan di tabel quiz_questions Supabase (saat ini memakai soal bawaan). Tambahkan soal baru di atas!</p>';
+        '<p style="font-size: 13px; color: #64748b;">Belum ada soal tersimpan di database Supabase. Tambahkan secara manual di atas atau impor dari file Excel/CSV!</p>';
       return;
     }
 
     listEl.innerHTML = rows
-      .map(
-        (row) => `
+      .map((row) => {
+        const optsHtml = (row.options || [])
+          .map((opt, i) => {
+            const isCorrect = i === row.answer_index;
+            return `<span style="display:inline-block; margin-right:8px; font-size:11px; color:${isCorrect ? '#15803d' : '#475569'}; font-weight:${isCorrect ? '700' : '400'};">${String.fromCharCode(65 + i)}. ${opt}</span>`;
+          })
+          .join('');
+
+        return `
       <div style="background: #f8fafc; border: 1px solid #cbd5e1; border-radius: 8px; padding: 10px; display: flex; justify-content: space-between; align-items: flex-start; gap: 8px;">
         <div style="font-size: 13px;">
           <span style="background: #dbeafe; color: #1d4ed8; font-weight: 700; padding: 2px 7px; border-radius: 6px; font-size: 11px;">${row.topic}</span>
           <p style="font-weight: 600; margin: 5px 0;">${row.question}</p>
-          <p style="font-size: 12px; color: #16a34a;">Jawaban Benar: ${String.fromCharCode(65 + row.answer_index)}. ${row.options?.[row.answer_index] || ''}</p>
+          <div style="margin-top: 2px;">${optsHtml}</div>
         </div>
         <div style="display: flex; gap: 4px; flex-shrink: 0;">
           <button class="mini-btn btn-blue qe-edit-btn" data-id="${row.id}" type="button">Edit</button>
           <button class="mini-btn qe-del-btn" data-id="${row.id}" style="background: #dc2626;" type="button">Hapus</button>
         </div>
       </div>
-    `
-      )
+    `;
+      })
       .join('');
 
     listEl.querySelectorAll('.qe-edit-btn').forEach((btn) => {
       btn.addEventListener('click', () => {
         const item = rows.find((r) => String(r.id) === btn.dataset.id);
         if (!item) return;
-        document.getElementById('qe-form-title').textContent = `✏️ Edit Soal #${item.id}`;
+        document.getElementById('qe-form-title').textContent = '✏️ Edit Soal Terpilih';
         document.getElementById('qe-id').value = item.id;
-        document.getElementById('qe-topic').value = item.topic;
+        this._populateQuizEditorTopics(item.topic);
         document.getElementById('qe-question').value = item.question;
         document.getElementById('qe-opt-0').value = item.options?.[0] || '';
         document.getElementById('qe-opt-1').value = item.options?.[1] || '';
         document.getElementById('qe-opt-2').value = item.options?.[2] || '';
         document.getElementById('qe-opt-3').value = item.options?.[3] || '';
+        document.getElementById('qe-opt-4').value = item.options?.[4] || '';
         document.getElementById('qe-answer').value = String(item.answer_index ?? 0);
         document.getElementById('qe-cancel-edit').classList.remove('hidden');
       });
@@ -623,6 +664,184 @@ export class Game {
         }
       });
     });
+  }
+
+  _downloadQuizExcelTemplate() {
+    const topics = this._getAvailableQuizTopics();
+    const sampleTopic1 = topics[0] || 'Matematika';
+    const sampleTopic2 = topics[1] || 'IPA & Sains';
+
+    const rows = [
+      {
+        topik: sampleTopic1,
+        pertanyaan: 'Berapakah hasil dari 12 x 5 + 10?',
+        pilihan_a: '60',
+        pilihan_b: '65',
+        pilihan_c: '70',
+        pilihan_d: '75',
+        pilihan_e: '80',
+        kunci_jawaban: 'C',
+      },
+      {
+        topik: sampleTopic2,
+        pertanyaan: 'Perubahan wujud benda dari gas menjadi cair disebut...',
+        pilihan_a: 'Menguap',
+        pilihan_b: 'Mencair',
+        pilihan_c: 'Menyublim',
+        pilihan_d: 'Mengembun',
+        pilihan_e: 'Membeku',
+        kunci_jawaban: 'D',
+      },
+    ];
+
+    const worksheet = XLSX.utils.json_to_sheet(rows);
+    worksheet['!cols'] = [
+      { wch: 24 },
+      { wch: 48 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 15 },
+    ];
+
+    const infoTopics = topics.map((t, idx) => ({
+      nomor_pilar: idx + 1,
+      nama_topik_valid: t,
+    }));
+    const topicSheet = XLSX.utils.json_to_sheet(infoTopics);
+    topicSheet['!cols'] = [{ wch: 14 }, { wch: 30 }];
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Template_Soal');
+    XLSX.utils.book_append_sheet(workbook, topicSheet, 'Daftar_Topik_Pilar');
+
+    XLSX.writeFile(workbook, 'Template-Bank-Soal-EduVenture.xlsx');
+  }
+
+  async _exportQuizzes(format = 'xlsx') {
+    const statusEl = document.getElementById('qe-status');
+    statusEl.style.color = '#2563eb';
+    statusEl.textContent = 'Menyiapkan data ekspor...';
+
+    const dbRows = await this.network.fetchAllDatabaseQuizzes();
+    if (!dbRows.length) {
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = '⚠️ Belum ada soal di database untuk diekspor.';
+      return;
+    }
+
+    const formatted = dbRows.map((r) => ({
+      topik: r.topic || '',
+      pertanyaan: r.question || '',
+      pilihan_a: r.options?.[0] || '',
+      pilihan_b: r.options?.[1] || '',
+      pilihan_c: r.options?.[2] || '',
+      pilihan_d: r.options?.[3] || '',
+      pilihan_e: r.options?.[4] || '',
+      kunci_jawaban: String.fromCharCode(65 + (r.answer_index ?? 0)),
+    }));
+
+    const worksheet = XLSX.utils.json_to_sheet(formatted);
+    worksheet['!cols'] = [
+      { wch: 24 },
+      { wch: 48 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 18 },
+      { wch: 15 },
+    ];
+
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Bank_Soal');
+
+    if (format === 'csv') {
+      XLSX.writeFile(workbook, 'Bank-Soal-EduVenture.csv', { bookType: 'csv' });
+    } else {
+      XLSX.writeFile(workbook, 'Bank-Soal-EduVenture.xlsx');
+    }
+
+    statusEl.style.color = '#16a34a';
+    statusEl.textContent = `✅ ${formatted.length} soal berhasil diekspor ke format ${format.toUpperCase()}!`;
+  }
+
+  async _handleQuizFileImport(file) {
+    if (!file) return;
+    const statusEl = document.getElementById('qe-status');
+    statusEl.style.color = '#2563eb';
+    statusEl.textContent = `Membaca file "${file.name}"...`;
+
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      const workbook = XLSX.read(arrayBuffer, { type: 'array' });
+      const firstSheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[firstSheetName];
+      const rawRows = XLSX.utils.sheet_to_json(sheet, { defval: '' });
+
+      if (!rawRows.length) {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = '⚠️ File kosong atau tidak memiliki baris data.';
+        return;
+      }
+
+      const defaultTopic = this._getAvailableQuizTopics()[0] || 'Matematika';
+      const validItems = [];
+
+      rawRows.forEach((row) => {
+        const normalized = {};
+        Object.keys(row).forEach((k) => {
+          normalized[k.trim().toLowerCase().replace(/\s+/g, '_')] = String(row[k]).trim();
+        });
+
+        const question = normalized.pertanyaan || normalized.question || normalized.soal || '';
+        const optA = normalized.pilihan_a || normalized.opsi_a || normalized.a || '';
+        const optB = normalized.pilihan_b || normalized.opsi_b || normalized.b || '';
+        const optC = normalized.pilihan_c || normalized.opsi_c || normalized.c || '';
+        const optD = normalized.pilihan_d || normalized.opsi_d || normalized.d || '';
+        const optE = normalized.pilihan_e || normalized.opsi_e || normalized.e || '';
+
+        if (!question || !optA || !optB || !optC || !optD || !optE) return;
+
+        const topic = normalized.topik || normalized.topic || normalized.mapel || defaultTopic;
+        const keyRaw = (normalized.kunci_jawaban || normalized.kunci || normalized.answer || 'A').toUpperCase();
+        const letterMap = { A: 0, B: 1, C: 2, D: 3, E: 4, '0': 0, '1': 1, '2': 2, '3': 3, '4': 4 };
+        const answer_index = letterMap[keyRaw] ?? 0;
+
+        validItems.push({
+          topic,
+          question,
+          options: [optA, optB, optC, optD, optE],
+          answer_index,
+        });
+      });
+
+      if (!validItems.length) {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent =
+          '⚠️ Tidak ada baris valid. Pastikan kolom topik, pertanyaan, pilihan_a sampai pilihan_e, dan kunci_jawaban (A-E) terisi lengkap.';
+        return;
+      }
+
+      statusEl.textContent = `Menyimpan ${validItems.length} soal ke Supabase...`;
+      const ok = await this.network.bulkInsertQuizQuestions(validItems);
+
+      if (ok) {
+        this.liveQuizCache = {};
+        statusEl.style.color = '#16a34a';
+        statusEl.textContent = `✅ Berhasil mengimpor ${validItems.length} soal dari "${file.name}"!`;
+        await this._refreshQuizEditorList();
+      } else {
+        statusEl.style.color = '#dc2626';
+        statusEl.textContent = '❌ Gagal menyimpan soal ke database Supabase.';
+      }
+    } catch (err) {
+      console.error('Error impor soal:', err);
+      statusEl.style.color = '#dc2626';
+      statusEl.textContent = '❌ File tidak dapat dibaca. Pastikan formatnya .xlsx atau .csv yang valid.';
+    }
   }
 
   _setupInteractionModals() {
@@ -650,6 +869,30 @@ export class Game {
     const quizEditorModal = document.getElementById('quiz-editor-modal');
     document.getElementById('close-quiz-editor')?.addEventListener('click', () => quizEditorModal?.classList.add('hidden'));
     document.getElementById('qe-cancel-edit')?.addEventListener('click', () => this._resetQuizEditorForm());
+
+    document.getElementById('qe-download-template')?.addEventListener('click', () => {
+      this._downloadQuizExcelTemplate();
+    });
+
+    document.getElementById('qe-export-xlsx')?.addEventListener('click', () => {
+      this._exportQuizzes('xlsx');
+    });
+
+    document.getElementById('qe-export-csv')?.addEventListener('click', () => {
+      this._exportQuizzes('csv');
+    });
+
+    const importInput = document.getElementById('qe-import-file');
+    if (importInput) {
+      importInput.addEventListener('change', async (e) => {
+        const file = e.target.files?.[0];
+        if (file) {
+          await this._handleQuizFileImport(file);
+          importInput.value = '';
+        }
+      });
+    }
+
     document.getElementById('qe-save-btn')?.addEventListener('click', async () => {
       const id = document.getElementById('qe-id').value;
       const topic = document.getElementById('qe-topic').value;
@@ -659,13 +902,14 @@ export class Game {
         document.getElementById('qe-opt-1').value.trim(),
         document.getElementById('qe-opt-2').value.trim(),
         document.getElementById('qe-opt-3').value.trim(),
+        document.getElementById('qe-opt-4').value.trim(),
       ];
       const answer_index = Number(document.getElementById('qe-answer').value);
       const statusEl = document.getElementById('qe-status');
 
       if (!question || options.some((o) => !o)) {
         statusEl.style.color = '#dc2626';
-        statusEl.textContent = '⚠️ Pertanyaan dan semua pilihan A-D wajib diisi!';
+        statusEl.textContent = '⚠️ Pertanyaan dan semua pilihan A sampai E wajib diisi!';
         return;
       }
 
