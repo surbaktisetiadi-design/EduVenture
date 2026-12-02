@@ -45,6 +45,15 @@ export class Game {
     this.visitedPillars = new Set();
     this.liveQuizCache = {};
 
+    // Status Misi Eksplorasi
+    this.missions = {
+      pillarsOpened: 0,
+      orbsCollected: 0,
+      visitedMuseumUpper: false,
+      visitedObservatory: false,
+      rewardClaimed: false,
+    };
+
     this.hud = new HudUI(this.network, {
       onEmote: (text, isRaiseHand) => this._handleEmote(text, isRaiseHand),
       onChat: (text) => this.network.sendChat(text),
@@ -66,6 +75,8 @@ export class Game {
     this.score = 0;
     this.activeInteraction = null;
     this._setupInteractionModals();
+    this._setupTimeOfDayControl();
+    this._renderMissionWidget();
 
     this.gameLoop = new GameLoop(
       (dt) => this.update(dt),
@@ -75,6 +86,59 @@ export class Game {
 
   start() {
     this.gameLoop.start();
+  }
+
+  _setupTimeOfDayControl() {
+    const timeSelect = document.getElementById('time-of-day-select');
+    if (!timeSelect) return;
+
+    timeSelect.addEventListener('change', () => {
+      const mode = timeSelect.value;
+      this.sceneFactory.setTimeOfDay(mode);
+      if (this.localPlayer?.role === 'teacher') {
+        this.network.sendTeacherCommand('change_time', { mode });
+        const label = timeSelect.options[timeSelect.selectedIndex]?.text || mode;
+        this.hud.showBanner(`🌤️ Guru mengubah suasana waktu kelas menjadi: ${label}`);
+      }
+    });
+  }
+
+  _renderMissionWidget() {
+    const listEl = document.getElementById('mission-list');
+    if (!listEl) return;
+
+    const m = this.missions;
+    const tasks = [
+      {
+        done: m.pillarsOpened >= 3,
+        text: `Buka 3 Pilar Mapel (${Math.min(3, m.pillarsOpened)}/3)`,
+      },
+      {
+        done: m.orbsCollected >= 2,
+        text: `Ambil 2 Kristal Ilmu (${Math.min(2, m.orbsCollected)}/2)`,
+      },
+      {
+        done: m.visitedMuseumUpper,
+        text: 'Naik ke Lantai 2 Museum',
+      },
+      {
+        done: m.visitedObservatory,
+        text: 'Kunjungi Observatorium Tata Surya',
+      },
+    ];
+
+    listEl.innerHTML = tasks
+      .map(
+        (t) =>
+          `<li style="color: ${t.done ? '#4ade80' : '#e2e8f0'}; text-decoration: ${t.done ? 'line-through' : 'none'};">${t.done ? '✅' : '⬜'} ${t.text}</li>`
+      )
+      .join('');
+
+    if (!m.rewardClaimed && tasks.every((t) => t.done)) {
+      m.rewardClaimed = true;
+      this._addScore(150);
+      this.hud.showBanner('🏆 Selamat! Seluruh Misi Eksplorasi selesai (+150 Poin Bonus)!');
+    }
   }
 
   async _startMultiplayerSession(roomCode, userMeta) {
@@ -174,6 +238,12 @@ export class Game {
   async _handleTeacherCommand(payload) {
     if (payload.cmdType === 'broadcast_msg') {
       this.hud.showBanner(`📢 Guru: ${payload.text}`);
+    } else if (payload.cmdType === 'change_time') {
+      const mode = payload.mode || 'day';
+      this.sceneFactory.setTimeOfDay(mode);
+      const timeSelect = document.getElementById('time-of-day-select');
+      if (timeSelect) timeSelect.value = mode;
+      this.hud.showBanner('🌤️ Suasana waktu diperbarui oleh Guru!');
     } else if (payload.cmdType === 'open_pillar_web') {
       const pillars = this.sceneFactory.knowledgeHallModel?.pillarsData || [];
       const target = pillars.find((p) => p.pillar_index === payload.pillarIndex);
@@ -273,6 +343,8 @@ export class Game {
       this.sceneFactory.update(dt, this.localPlayer.position, (orb) => {
         this.hud.showBanner(`💎 Kristal Ilmu (+25 Poin): ${orb.fact}`);
         this._addScore(25);
+        this.missions.orbsCollected += 1;
+        this._renderMissionWidget();
       });
 
       this._checkInteractions();
@@ -285,9 +357,9 @@ export class Game {
       }
     } else {
       const t = performance.now() * 0.0002;
-      this.renderer.camera.position.set(Math.sin(t) * 32, 16, Math.cos(t) * 32);
+      this.renderer.camera.position.set(Math.sin(t) * 42, 20, Math.cos(t) * 42);
       this.renderer.camera.lookAt(0, 2, -6);
-      this.sceneFactory.update(dt, new THREE.Vector3(0, 0, 22));
+      this.sceneFactory.update(dt, new THREE.Vector3(0, 0, 38));
     }
 
     this.input.endFrame();
@@ -305,7 +377,8 @@ export class Game {
     const h = mapCanvas.height;
     const cx = w / 2;
     const cy = h / 2;
-    const scale = 1.25;
+    // Skala radar disesuaikan dengan peta baru (+/- 82m)
+    const scale = 0.78;
 
     ctx.clearRect(0, 0, w, h);
 
@@ -315,7 +388,7 @@ export class Game {
     ctx.fill();
 
     ctx.strokeStyle = 'rgba(148, 163, 184, 0.35)';
-    ctx.lineWidth = 4;
+    ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.moveTo(cx, 8);
     ctx.lineTo(cx, h - 8);
@@ -324,10 +397,11 @@ export class Game {
     ctx.stroke();
 
     const landmarks = [
-      { pos: gameConfig.buildings.knowledgeHall.position, color: '#38bdf8', r: 5 },
-      { pos: gameConfig.buildings.house.position, color: '#f97316', r: 4 },
-      { pos: gameConfig.buildings.museum.position, color: '#a855f7', r: 4 },
-      { pos: gameConfig.buildings.gazebo.position, color: '#22c55e', r: 3.5 },
+      { pos: gameConfig.buildings.knowledgeHall.position, color: '#38bdf8', r: 4.5 },
+      { pos: gameConfig.buildings.house.position, color: '#f97316', r: 3.8 },
+      { pos: gameConfig.buildings.museum.position, color: '#a855f7', r: 3.8 },
+      { pos: gameConfig.buildings.observatory.position, color: '#818cf8', r: 4.2 },
+      { pos: gameConfig.buildings.gazebo.position, color: '#22c55e', r: 3.2 },
       { pos: gameConfig.buildings.pond.position, color: '#0ea5e9', r: 3.5 },
     ];
     for (const lm of landmarks) {
@@ -345,7 +419,7 @@ export class Game {
       const pz = cy + p.position.z * scale;
       ctx.fillStyle = p.role === 'teacher' ? '#ef4444' : '#60a5fa';
       ctx.beginPath();
-      ctx.arc(px, pz, p.role === 'teacher' ? 4.5 : 3.2, 0, Math.PI * 2);
+      ctx.arc(px, pz, p.role === 'teacher' ? 4.2 : 3.0, 0, Math.PI * 2);
       ctx.fill();
     }
 
@@ -369,6 +443,19 @@ export class Game {
     const locEl = document.getElementById('location-box');
     const promptEl = document.getElementById('interact-prompt');
     const btnInteract = document.getElementById('btn-interact');
+
+    // Pelacakan misi lokasi otomatis
+    if (pos.y > 2.2 && !this.missions.visitedMuseumUpper) {
+      this.missions.visitedMuseumUpper = true;
+      this._renderMissionWidget();
+    }
+    const obsPos = gameConfig.buildings.observatory?.position;
+    if (obsPos && !this.missions.visitedObservatory) {
+      if (Math.hypot(pos.x - obsPos.x, pos.z - obsPos.z) <= 7.5) {
+        this.missions.visitedObservatory = true;
+        this._renderMissionWidget();
+      }
+    }
 
     let found = null;
 
@@ -409,10 +496,13 @@ export class Game {
       promptEl.classList.remove('hidden');
       btnInteract.classList.remove('hidden');
     } else {
-      locEl.textContent =
-        pos.y > 2.2
-          ? '📍 Lantai 2 Museum EduVenture'
-          : '📍 Taman EduVenture 3D';
+      if (pos.y > 2.2) {
+        locEl.textContent = '📍 Lantai 2 Museum EduVenture';
+      } else if (obsPos && Math.hypot(pos.x - obsPos.x, pos.z - obsPos.z) <= 8) {
+        locEl.textContent = '📍 Observatorium Tata Surya';
+      } else {
+        locEl.textContent = '📍 Taman EduVenture 3D';
+      }
       promptEl.classList.add('hidden');
       btnInteract.classList.add('hidden');
     }
@@ -515,6 +605,8 @@ export class Game {
     if (!this.visitedPillars.has(zone.pillarIndex)) {
       this.visitedPillars.add(zone.pillarIndex);
       this._addScore(15);
+      this.missions.pillarsOpened = this.visitedPillars.size;
+      this._renderMissionWidget();
       this.hud.showBanner(`📖 Membuka Materi ${zone.subjectName} (+15 Poin Literasi)`);
     }
   }

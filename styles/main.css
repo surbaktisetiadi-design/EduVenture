@@ -763,3 +763,24 @@ input, select, textarea {
   height: 64px;
   background: linear-gradient(180deg, #d97706, #92400e);
 }
+/* Widget Misi Eksplorasi v5 */
+.mission-widget {
+  position: fixed;
+  top: 204px;
+  left: 14px;
+  width: 215px;
+  background: rgba(15, 23, 42, 0.8);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: 12px;
+  padding: 9px 11px;
+  color: #f8fafc;
+  pointer-events: none;
+  z-index: 15;
+}
+
+@media (max-width: 768px) {
+  .mission-widget {
+    display: none;
+  }
+}

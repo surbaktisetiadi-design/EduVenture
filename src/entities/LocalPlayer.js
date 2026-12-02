@@ -38,9 +38,9 @@ export class LocalPlayer extends Player {
     this.position.z += this.velocity.z * dt;
     this._resolveHorizontalCollisions();
 
-    // Batas eksplorasi di dalam pagar selatan dan sabuk hutan keliling
-    this.position.x = THREE.MathUtils.clamp(this.position.x, -45, 45);
-    this.position.z = THREE.MathUtils.clamp(this.position.z, -44, 34);
+    // Batas eksplorasi luas (>75m di setiap arah: -82m sampai +82m)
+    this.position.x = THREE.MathUtils.clamp(this.position.x, -82, 82);
+    this.position.z = THREE.MathUtils.clamp(this.position.z, -82, 82);
 
     const prevY = this.position.y;
     this.position.y += this.velocity.y * dt;

@@ -22,6 +22,8 @@ export class SceneFactory {
     this.knowledgeHallModel = null;
     this.parkPropsBuilder = null;
     this.ambientLife = null;
+    this.hemiLight = null;
+    this.sunLight = null;
     this.elapsedTime = 0;
   }
 
@@ -47,47 +49,101 @@ export class SceneFactory {
   }
 
   _setupLights() {
-    const hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3b5e2b, 0.92);
-    hemiLight.position.set(0, 60, 0);
-    this.scene.add(hemiLight);
+    this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x3b5e2b, 0.92);
+    this.hemiLight.position.set(0, 75, 0);
+    this.scene.add(this.hemiLight);
 
-    const sunLight = new THREE.DirectionalLight(0xfff7e6, 1.5);
-    sunLight.position.set(42, 65, 32);
-    sunLight.castShadow = true;
-    sunLight.shadow.mapSize.width = 2048;
-    sunLight.shadow.mapSize.height = 2048;
-    sunLight.shadow.camera.near = 10;
-    sunLight.shadow.camera.far = 160;
-    const d = 64;
-    sunLight.shadow.camera.left = -d;
-    sunLight.shadow.camera.right = d;
-    sunLight.shadow.camera.top = d;
-    sunLight.shadow.camera.bottom = -d;
-    sunLight.shadow.bias = -0.0005;
-    this.scene.add(sunLight);
+    this.sunLight = new THREE.DirectionalLight(0xfff7e6, 1.5);
+    this.sunLight.position.set(55, 80, 45);
+    this.sunLight.castShadow = true;
+    this.sunLight.shadow.mapSize.width = 2048;
+    this.sunLight.shadow.mapSize.height = 2048;
+    this.sunLight.shadow.camera.near = 10;
+    this.sunLight.shadow.camera.far = 220;
+    const d = 92;
+    this.sunLight.shadow.camera.left = -d;
+    this.sunLight.shadow.camera.right = d;
+    this.sunLight.shadow.camera.top = d;
+    this.sunLight.shadow.camera.bottom = -d;
+    this.sunLight.shadow.bias = -0.0005;
+    this.scene.add(this.sunLight);
+  }
+
+  setTimeOfDay(mode) {
+    const presets = {
+      day: {
+        sky: 0x9bd6f7,
+        hemiSky: 0xdbeafe,
+        hemiGround: 0x3b5e2b,
+        hemiInt: 0.92,
+        sunColor: 0xfff7e6,
+        sunInt: 1.5,
+        sunPos: [55, 80, 45],
+        lampGlow: 1.4,
+      },
+      sunset: {
+        sky: 0xfdba74,
+        hemiSky: 0xfed7aa,
+        hemiGround: 0x451a03,
+        hemiInt: 0.78,
+        sunColor: 0xf97316,
+        sunInt: 1.35,
+        sunPos: [-75, 28, 35],
+        lampGlow: 2.4,
+      },
+      night: {
+        sky: 0x0f172a,
+        hemiSky: 0x1e293b,
+        hemiGround: 0x090d16,
+        hemiInt: 0.55,
+        sunColor: 0x93c5fd,
+        sunInt: 0.52,
+        sunPos: [-45, 65, -40],
+        lampGlow: 3.8,
+      },
+    };
+
+    const p = presets[mode] || presets.day;
+    this.scene.background = new THREE.Color(p.sky);
+    if (this.scene.fog) {
+      this.scene.fog.color = new THREE.Color(p.sky);
+    }
+    if (this.hemiLight) {
+      this.hemiLight.color.setHex(p.hemiSky);
+      this.hemiLight.groundColor.setHex(p.hemiGround);
+      this.hemiLight.intensity = p.hemiInt;
+    }
+    if (this.sunLight) {
+      this.sunLight.color.setHex(p.sunColor);
+      this.sunLight.intensity = p.sunInt;
+      this.sunLight.position.set(...p.sunPos);
+    }
+    this.parkPropsBuilder?.setLampIntensity(p.lampGlow);
   }
 
   _buildGroundAndPaths() {
     const size = gameConfig.world.groundSize;
     const pathW = gameConfig.world.pathWidth;
 
-    const grassTex = TextureFactory.createGrassTexture(40);
+    const grassTex = TextureFactory.createGrassTexture(56);
     const grassMat = new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.92 });
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(size, size), grassMat);
     ground.rotation.x = -Math.PI / 2;
     ground.receiveShadow = true;
     this.scene.add(ground);
 
-    const pathTexNS = TextureFactory.createCobblePathTexture(3, 42);
-    const pathTexEW = TextureFactory.createCobblePathTexture(42, 3);
+    const pathTexNS = TextureFactory.createCobblePathTexture(3, 58);
+    const pathTexEW = TextureFactory.createCobblePathTexture(58, 3);
     const pathMatNS = new THREE.MeshStandardMaterial({ map: pathTexNS, roughness: 0.85 });
     const pathMatEW = new THREE.MeshStandardMaterial({ map: pathTexEW, roughness: 0.85 });
 
-    const pathNS = new THREE.Mesh(new THREE.BoxGeometry(pathW, 0.06, 60), pathMatNS);
-    pathNS.position.set(0, 0.03, 5);
+    // Jalan Utara-Selatan diperpanjang sampai gapura selatan (z = 52)
+    const pathNS = new THREE.Mesh(new THREE.BoxGeometry(pathW, 0.06, 90), pathMatNS);
+    pathNS.position.set(0, 0.03, 9);
     pathNS.receiveShadow = true;
 
-    const pathEW = new THREE.Mesh(new THREE.BoxGeometry(64, 0.06, pathW), pathMatEW);
+    // Jalan Timur-Barat diperpanjang agar menjangkau area lebih luas
+    const pathEW = new THREE.Mesh(new THREE.BoxGeometry(92, 0.06, pathW), pathMatEW);
     pathEW.position.y = 0.03;
     pathEW.receiveShadow = true;
 
@@ -103,13 +159,14 @@ export class SceneFactory {
   _buildPerimeterHillsAndForest() {
     const hillMat = new THREE.MeshStandardMaterial({ color: 0x3b7a24, roughness: 0.92 });
     const hills = [
-      { x: -65, z: -62, r: 22, h: 11 },
-      { x: 0, z: -72, r: 28, h: 14 },
-      { x: 65, z: -60, r: 24, h: 12 },
-      { x: -72, z: 0, r: 25, h: 10 },
-      { x: 72, z: 4, r: 26, h: 11 },
-      { x: -66, z: 58, r: 22, h: 9 },
-      { x: 66, z: 58, r: 22, h: 9 },
+      { x: -102, z: -98, r: 28, h: 14 },
+      { x: 0, z: -112, r: 34, h: 16 },
+      { x: 102, z: -96, r: 30, h: 15 },
+      { x: -112, z: 0, r: 30, h: 12 },
+      { x: 112, z: 4, r: 32, h: 13 },
+      { x: -102, z: 98, r: 28, h: 11 },
+      { x: 102, z: 98, r: 28, h: 11 },
+      { x: 0, z: 114, r: 32, h: 12 },
     ];
     for (const h of hills) {
       const hill = new THREE.Mesh(new THREE.ConeGeometry(h.r, h.h, 16), hillMat);
@@ -125,11 +182,17 @@ export class SceneFactory {
     const pineMat1 = new THREE.MeshStandardMaterial({ color: 0x166534, roughness: 0.85 });
     const pineMat2 = new THREE.MeshStandardMaterial({ color: 0x14532d, roughness: 0.85 });
 
+    // Sabuk hutan keliling diperluas ke +/- 86m (menyisakan pintu masuk selatan di sekitar x = 0)
     const borderPoints = [];
-    for (let x = -48; x <= 48; x += 6) borderPoints.push({ x, z: -47 });
-    for (let z = -42; z <= 32; z += 6) {
-      borderPoints.push({ x: -48, z });
-      borderPoints.push({ x: 48, z });
+    for (let x = -86; x <= 86; x += 7) {
+      borderPoints.push({ x, z: -86 });
+      if (Math.abs(x) > 10) {
+        borderPoints.push({ x, z: 86 });
+      }
+    }
+    for (let z = -80; z <= 80; z += 7) {
+      borderPoints.push({ x: -86, z });
+      borderPoints.push({ x: 86, z });
     }
 
     borderPoints.forEach((pt, idx) => {
@@ -177,7 +240,6 @@ export class SceneFactory {
       metalness: 0.06,
     });
 
-    // Warna air biru jernih & segar
     const waterMat = new THREE.MeshStandardMaterial({
       color: 0x0284c7,
       emissive: 0x0369a1,
@@ -200,12 +262,10 @@ export class SceneFactory {
     rim.castShadow = true;
     group.add(rim);
 
-    // Permukaan air kolam bawah berada di atas bibir batu (y = 0.74) agar terlihat jelas
     const waterLower = new THREE.Mesh(new THREE.CylinderGeometry(3.45, 3.45, 0.08, 36), waterMat);
     waterLower.position.y = 0.74;
     group.add(waterLower);
 
-    // Permukaan air di mangkuk tingkat tengah
     const waterMid = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.42, 0.06, 28), waterMat);
     waterMid.position.y = 1.94;
     group.add(waterMid);
@@ -229,7 +289,6 @@ export class SceneFactory {
     pedestal.receiveShadow = true;
     group.add(pedestal);
 
-    // Butiran pancuran air biru aqua berkilau
     const dropGeo = new THREE.SphereGeometry(0.075, 8, 8);
     const dropMat = new THREE.MeshStandardMaterial({
       color: 0x38bdf8,

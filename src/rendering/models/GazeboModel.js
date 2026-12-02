@@ -5,7 +5,9 @@ export class ParkPropsBuilder {
   constructor(config) {
     this.config = config;
     this.solarPlanets = [];
+    this.obsPlanets = [];
     this.koiFish = [];
+    this.lampGlowMat = null;
     this.elapsed = 0;
   }
 
@@ -37,7 +39,7 @@ export class ParkPropsBuilder {
       map: TextureFactory.createStuccoTexture(3),
       roughness: 0.8,
     });
-    const lampGlowMat = new THREE.MeshStandardMaterial({
+    this.lampGlowMat = new THREE.MeshStandardMaterial({
       color: 0xfef9c3,
       emissive: 0xfde047,
       emissiveIntensity: 1.5,
@@ -116,29 +118,29 @@ export class ParkPropsBuilder {
     });
     group.add(gazebo);
 
-    // 2. GERBANG SELAMAT DATANG & PAGAR BATU ANDESIT + BESI TEMPA DI SISI SELATAN
+    // 2. GAPURA SELAMAT DATANG SAJA (TANPA PAGAR KELILING)
     const gt = this.config.buildings.gate.position;
     const gate = new THREE.Group();
     gate.position.set(gt.x, 0, gt.z);
 
-    for (const sx of [-4.2, 4.2]) {
-      const stonePillar = new THREE.Mesh(new THREE.BoxGeometry(1.1, 4.6, 1.1), andesiteMat);
-      stonePillar.position.set(sx, 2.3, 0);
+    for (const sx of [-4.6, 4.6]) {
+      const stonePillar = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.8, 1.2), andesiteMat);
+      stonePillar.position.set(sx, 2.4, 0);
       stonePillar.castShadow = true;
       stonePillar.receiveShadow = true;
-      const cap = new THREE.Mesh(new THREE.ConeGeometry(0.95, 0.7, 4), roofMat);
-      cap.position.set(sx, 4.95, 0);
+      const cap = new THREE.Mesh(new THREE.ConeGeometry(1.05, 0.75, 4), roofMat);
+      cap.position.set(sx, 5.15, 0);
       cap.rotation.y = Math.PI / 4;
       gate.add(stonePillar, cap);
       cameraObstacles.push(stonePillar);
 
       colliders.push({
-        minX: gt.x + sx - 0.55,
-        maxX: gt.x + sx + 0.55,
+        minX: gt.x + sx - 0.6,
+        maxX: gt.x + sx + 0.6,
         minY: 0,
-        maxY: 4.8,
-        minZ: gt.z - 0.55,
-        maxZ: gt.z + 0.55,
+        maxY: 5.0,
+        minZ: gt.z - 0.6,
+        maxZ: gt.z + 0.6,
       });
     }
 
@@ -150,45 +152,155 @@ export class ParkPropsBuilder {
       '#f59e0b'
     );
     const bannerMat = new THREE.MeshStandardMaterial({ map: bannerTex, roughness: 0.45 });
-    const archBeam = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.65, 0.45), bannerMat);
-    archBeam.position.set(0, 4.45, 0);
+    const archBeam = new THREE.Mesh(new THREE.BoxGeometry(10.6, 1.75, 0.48), bannerMat);
+    archBeam.position.set(0, 4.6, 0);
     archBeam.castShadow = true;
     gate.add(archBeam);
-
-    for (const dir of [-1, 1]) {
-      for (let i = 0; i < 6; i++) {
-        const segX = dir * (8.2 + i * 6.5);
-        const lowWall = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.85, 0.45), andesiteMat);
-        lowWall.position.set(segX, 0.425, 0);
-        lowWall.castShadow = true;
-        lowWall.receiveShadow = true;
-        gate.add(lowWall);
-
-        const topRail = new THREE.Mesh(new THREE.BoxGeometry(6.5, 0.1, 0.14), metalMat);
-        topRail.position.set(segX, 2.15, 0);
-        gate.add(topRail);
-
-        for (let b = -2.8; b <= 2.8; b += 0.4) {
-          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.35, 6), metalMat);
-          bar.position.set(segX + b, 1.5, 0);
-          gate.add(bar);
-        }
-
-        const postX = dir * (11.45 + i * 6.5);
-        const fencePost = new THREE.Mesh(new THREE.BoxGeometry(0.75, 2.55, 0.75), andesiteMat);
-        fencePost.position.set(postX, 1.275, 0);
-        fencePost.castShadow = true;
-        gate.add(fencePost);
-      }
-    }
-
-    colliders.push(
-      { minX: -48, maxX: -4.2, minY: 0, maxY: 2.5, minZ: gt.z - 0.35, maxZ: gt.z + 0.35 },
-      { minX: 4.2, maxX: 48, minY: 0, maxY: 2.5, minZ: gt.z - 0.35, maxZ: gt.z + 0.35 }
-    );
     group.add(gate);
 
-    // 3. AMFITEATER MINI BATU ALAM (Sisi Barat)
+    // 3. GEDUNG OBSERVATORIUM TATA SURYA (Baru di Barat Daya)
+    const obsCfg = this.config.buildings.observatory;
+    if (obsCfg) {
+      const ob = obsCfg.position;
+      const obsGroup = new THREE.Group();
+      obsGroup.position.set(ob.x, 0, ob.z);
+
+      const obsFloor = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 8.0, 0.35, 32), andesiteMat);
+      obsFloor.position.y = 0.175;
+      obsFloor.receiveShadow = true;
+      obsGroup.add(obsFloor);
+
+      // Dinding melingkar dengan celah pintu masuk di sisi timur (+X)
+      const wallSegs = 20;
+      const wallR = 6.8;
+      for (let i = 0; i < wallSegs; i++) {
+        const ang = (i / wallSegs) * Math.PI * 2;
+        // Sisakan bukaan pintu menghadap ke timur (sudut dekat 0)
+        if (Math.abs(Math.sin(ang)) < 0.32 && Math.cos(ang) > 0.7) continue;
+
+        const wx = Math.cos(ang) * wallR;
+        const wz = Math.sin(ang) * wallR;
+        const wallBlock = new THREE.Mesh(new THREE.BoxGeometry(0.65, 4.2, 2.3), stuccoMat);
+        wallBlock.position.set(wx, 2.3, wz);
+        wallBlock.rotation.y = -ang;
+        wallBlock.castShadow = true;
+        wallBlock.receiveShadow = true;
+        obsGroup.add(wallBlock);
+        cameraObstacles.push(wallBlock);
+
+        colliders.push({
+          type: 'cylinder',
+          x: ob.x + wx,
+          z: ob.z + wz,
+          radius: 0.85,
+          minY: 0,
+          maxY: 4.5,
+        });
+      }
+
+      // Kubah Observatorium Biru Transparan
+      const domeMat = new THREE.MeshPhysicalMaterial({
+        color: 0x1d4ed8,
+        emissive: 0x1e3a8a,
+        emissiveIntensity: 0.35,
+        roughness: 0.2,
+        transparent: true,
+        opacity: 0.65,
+      });
+      const dome = new THREE.Mesh(
+        new THREE.SphereGeometry(6.9, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
+        domeMat
+      );
+      dome.position.y = 4.35;
+      obsGroup.add(dome);
+
+      // Papan Nama Observatorium di atas pintu masuk (+X)
+      const obsSignTex = TextureFactory.createSignTexture(
+        'OBSERVATORIUM TATA SURYA',
+        ['Diorama Planet & Kuis Astronomi'],
+        '#1e1b4b',
+        '#e0e7ff',
+        '#38bdf8'
+      );
+      const obsSign = new THREE.Mesh(
+        new THREE.BoxGeometry(0.25, 1.0, 4.4),
+        new THREE.MeshStandardMaterial({ map: obsSignTex })
+      );
+      obsSign.position.set(7.1, 4.1, 0);
+      obsGroup.add(obsSign);
+
+      // Diorama Tata Surya Raksasa di tengah ruangan observatorium
+      const centerSun = new THREE.Mesh(
+        new THREE.SphereGeometry(0.95, 24, 24),
+        new THREE.MeshStandardMaterial({
+          color: 0xfacc15,
+          emissive: 0xf97316,
+          emissiveIntensity: 1.4,
+        })
+      );
+      centerSun.position.y = 2.5;
+      obsGroup.add(centerSun);
+
+      const obsOrbits = [
+        { r: 0.16, dist: 1.7, color: 0x94a3b8, speed: 1.5 },
+        { r: 0.24, dist: 2.4, color: 0xfbbf24, speed: 1.15 },
+        { r: 0.26, dist: 3.1, color: 0x38bdf8, speed: 0.9 },
+        { r: 0.21, dist: 3.8, color: 0xef4444, speed: 0.72 },
+        { r: 0.45, dist: 4.7, color: 0xf59e0b, speed: 0.48 },
+        { r: 0.38, dist: 5.6, color: 0xfde047, speed: 0.35 },
+      ];
+      obsOrbits.forEach((p, idx) => {
+        const ring = new THREE.Mesh(
+          new THREE.TorusGeometry(p.dist, 0.025, 8, 48),
+          new THREE.MeshBasicMaterial({ color: 0x60a5fa })
+        );
+        ring.rotation.x = Math.PI / 2;
+        ring.position.y = 2.5;
+        obsGroup.add(ring);
+
+        const planetMesh = new THREE.Mesh(
+          new THREE.SphereGeometry(p.r, 16, 16),
+          new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.35 })
+        );
+        planetMesh.position.y = 2.5;
+        obsGroup.add(planetMesh);
+        this.obsPlanets.push({
+          mesh: planetMesh,
+          dist: p.dist,
+          speed: p.speed,
+          angle: idx * 1.1,
+        });
+      });
+
+      walkableFloors.push({
+        type: 'cylinder',
+        x: ob.x,
+        z: ob.z,
+        radius: 7.5,
+        topY: 0.35,
+      });
+      colliders.push({
+        type: 'cylinder',
+        x: ob.x,
+        z: ob.z,
+        radius: 1.1,
+        minY: 0,
+        maxY: 3.5,
+      });
+
+      interactionZones.push({
+        type: 'quiz',
+        topic: obsCfg.quizTopic,
+        x: ob.x + 2.4,
+        z: ob.z,
+        radius: 2.6,
+        label: 'Diorama Tata Surya (Kuis Astronomi)',
+      });
+
+      group.add(obsGroup);
+    }
+
+    // 4. AMFITEATER MINI BATU ALAM (Sisi Barat)
     const am = this.config.buildings.amphitheater.position;
     const amphi = new THREE.Group();
     amphi.position.set(am.x, 0, am.z);
@@ -232,40 +344,37 @@ export class ParkPropsBuilder {
     }
     group.add(amphi);
 
-    // 4. KOLAM IKAN KOI & JEMBATAN KAYU LENGKUNG BERTANGGA (Bisa Dijalani)
+    // 5. KOLAM IKAN KOI & JEMBATAN KAYU LENGKUNG BERTANGGA (Dipindah ke Area Tenggara yang Luas)
     const pd = this.config.buildings.pond.position;
     const pondGroup = new THREE.Group();
     pondGroup.position.set(pd.x, 0, pd.z);
 
-    // Dasar kolam gelap agar air biru & ikan koi terlihat kontras
     const pondFloor = new THREE.Mesh(
-      new THREE.CylinderGeometry(4.35, 4.35, 0.08, 36),
+      new THREE.CylinderGeometry(5.2, 5.2, 0.08, 36),
       new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.9 })
     );
     pondFloor.position.y = 0.04;
     pondFloor.receiveShadow = true;
 
-    const pondRim = new THREE.Mesh(new THREE.TorusGeometry(4.45, 0.34, 12, 40), andesiteMat);
+    const pondRim = new THREE.Mesh(new THREE.TorusGeometry(5.3, 0.36, 12, 40), andesiteMat);
     pondRim.rotation.x = Math.PI / 2;
     pondRim.position.y = 0.24;
     pondRim.receiveShadow = true;
 
-    const pondWater = new THREE.Mesh(new THREE.CylinderGeometry(4.32, 4.32, 0.18, 36), waterMat);
+    const pondWater = new THREE.Mesh(new THREE.CylinderGeometry(5.18, 5.18, 0.18, 36), waterMat);
     pondWater.position.y = 0.22;
 
     pondGroup.add(pondFloor, pondRim, pondWater);
 
-    // Jembatan Kayu Melengkung + Tangga Naik-Turun
-    const bridgeLength = 10.6;
-    const bridgeWidth = 2.3;
-    const archMaxHeight = 1.45;
-    const stepSegments = 18;
+    const bridgeLength = 12.2;
+    const bridgeWidth = 2.4;
+    const archMaxHeight = 1.55;
+    const stepSegments = 20;
     const segLen = bridgeLength / stepSegments;
 
     for (let i = 0; i < stepSegments; i++) {
-      const t = (i + 0.5) / stepSegments; // 0 .. 1
+      const t = (i + 0.5) / stepSegments;
       const zLocal = -bridgeLength / 2 + t * bridgeLength;
-      // Kurva parabola mulus dari ketinggian 0.14 di ujung naik ke 1.45 di puncak tengah
       const archY = 0.14 + Math.sin(t * Math.PI) * archMaxHeight;
 
       const plank = new THREE.Mesh(
@@ -277,7 +386,6 @@ export class ParkPropsBuilder {
       plank.receiveShadow = true;
       pondGroup.add(plank);
 
-      // Pijakan walkableFloors bertahap mengikuti lengkungan sehingga pemain bisa berjalan lancar
       walkableFloors.push({
         minX: pd.x - bridgeWidth / 2 + 0.1,
         maxX: pd.x + bridgeWidth / 2 - 0.1,
@@ -286,7 +394,6 @@ export class ParkPropsBuilder {
         topY: archY + 0.09,
       });
 
-      // Tiang & pegangan jembatan melengkung di kiri-kanan
       if (i % 2 === 0 || i === stepSegments - 1) {
         for (const rx of [-bridgeWidth / 2 + 0.12, bridgeWidth / 2 - 0.12]) {
           const post = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.78, 8), woodMat);
@@ -315,37 +422,32 @@ export class ParkPropsBuilder {
       }
     }
 
-    // Desain 6 Ikan Koi Berenang (Badan, Kepala, Sirip & Ekor Mengibas)
     const koiColors = [0xf97316, 0xef4444, 0xfacc15, 0xfb923c, 0xffffff, 0xea580c];
     const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.3 });
     const eyeFishMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
 
-    for (let f = 0; f < 6; f++) {
+    for (let f = 0; f < 8; f++) {
       const fishGroup = new THREE.Group();
       const bodyMat = new THREE.MeshStandardMaterial({
         color: koiColors[f % koiColors.length],
         roughness: 0.28,
       });
 
-      // Badan utama ikan (elipsoid ramping)
       const body = new THREE.Mesh(new THREE.SphereGeometry(0.14, 14, 12), bodyMat);
       body.scale.set(0.75, 0.85, 2.1);
       fishGroup.add(body);
 
-      // Corak belang putih di punggung
       const spot = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 10), whiteMat);
       spot.scale.set(0.8, 0.8, 1.1);
       spot.position.set(0, 0.03, 0.05);
       fishGroup.add(spot);
 
-      // Mata ikan
       for (const ex of [-0.08, 0.08]) {
         const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 6, 6), eyeFishMat);
         eye.position.set(ex, 0.03, 0.21);
         fishGroup.add(eye);
       }
 
-      // Sirip punggung & sirip samping
       const dorsalFin = new THREE.Mesh(new THREE.BoxGeometry(0.02, 0.11, 0.2), bodyMat);
       dorsalFin.position.set(0, 0.12, -0.02);
       dorsalFin.rotation.x = -0.35;
@@ -358,7 +460,6 @@ export class ParkPropsBuilder {
         fishGroup.add(sideFin);
       }
 
-      // Pivot ekor agar bisa mengibas saat berenang
       const tailPivot = new THREE.Group();
       tailPivot.position.set(0, 0, -0.26);
       const tailFin = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.24, 4), bodyMat);
@@ -374,8 +475,8 @@ export class ParkPropsBuilder {
       this.koiFish.push({
         mesh: fishGroup,
         tail: tailPivot,
-        angle: (f / 6) * Math.PI * 2,
-        radius: 1.5 + (f % 3) * 0.72,
+        angle: (f / 8) * Math.PI * 2,
+        radius: 1.7 + (f % 4) * 0.72,
         speed: 0.55 + (f % 3) * 0.16,
         dir: f % 2 === 0 ? 1 : -1,
       });
@@ -383,7 +484,7 @@ export class ParkPropsBuilder {
 
     group.add(pondGroup);
 
-    // 5. MONUMEN TATA SURYA MINI (Sisi Tenggara)
+    // 6. MONUMEN TATA SURYA MINI (Sisi Tenggara)
     const sm = this.config.buildings.solarMonument.position;
     const solarGroup = new THREE.Group();
     solarGroup.position.set(sm.x, 0, sm.z);
@@ -425,7 +526,7 @@ export class ParkPropsBuilder {
     colliders.push({ type: 'cylinder', x: sm.x, z: sm.z, radius: 1.3, minY: 0, maxY: 2.5 });
     group.add(solarGroup);
 
-    // 6. POS / KIOS INFORMASI EDUKASI (Sisi Timur)
+    // 7. POS / KIOS INFORMASI EDUKASI (Sisi Timur)
     const ks = this.config.buildings.kiosk.position;
     const kiosk = new THREE.Group();
     kiosk.position.set(ks.x, 0, ks.z);
@@ -472,11 +573,12 @@ export class ParkPropsBuilder {
         '• Utara Tengah: Gedung 16 Pilar Pengetahuan (Buka Web Mata Pelajaran)\n' +
         '• Barat Laut: Rumah Tropis (Kuis Matematika)\n' +
         '• Timur Laut: Museum EduVenture (Interior 2 Lantai & Kuis Sains)\n' +
+        '• Barat Daya: Observatorium Tata Surya (Diorama Planet & Kuis Astronomi)\n' +
         '• Barat: Amfiteater Batu & Gazebo Belajar\n' +
-        '• Timur: Kolam Ikan Koi Jembatan Lengkung & Monumen Tata Surya',
+        '• Tenggara: Kolam Ikan Koi & Jembatan Lengkung',
     });
 
-    // 7. PAPAN PENGUMUMAN INTERAKTIF
+    // 8. PAPAN PENGUMUMAN INTERAKTIF
     const nb = this.config.buildings.noticeBoard.position;
     const boardGroup = new THREE.Group();
     boardGroup.position.set(nb.x, 0, nb.z);
@@ -489,7 +591,7 @@ export class ParkPropsBuilder {
     }
     const boardTex = TextureFactory.createSignTexture(
       'PAPAN PENGUMUMAN',
-      ['1. Gedung 16 Pilar Mapel di Utara', '2. Ikuti Kuis di Rumah & Museum'],
+      ['1. Gedung 16 Pilar Mapel di Utara', '2. Observatorium di Barat Daya'],
       '#292524',
       '#fef3c7'
     );
@@ -523,12 +625,11 @@ export class ParkPropsBuilder {
       title: '📋 Papan Pengumuman EduVenture',
       body:
         'Selamat datang di Kawasan EduVenture 3D!\n\n' +
-        '• Kunjungi Gedung 16 Pilar Pengetahuan di utara plaza untuk membaca materi web tiap mata pelajaran.\n' +
-        '• Selesaikan kuis di Rumah Matematika & Lantai 2 Museum untuk mengumpulkan skor kelas.\n' +
-        '• Gunakan tombol Emote Angkat Tangan jika ingin bertanya kepada Guru!',
+        '• Selesaikan daftar Misi Eksplorasi di pojok layar untuk mendapatkan bonus poin!\n' +
+        '• Kunjungi Gedung 16 Pilar Pengetahuan, Observatorium Tata Surya, Rumah Matematika, dan Lantai 2 Museum.',
     });
 
-    // 8. BANGKU TAMAN REALISTIS
+    // 9. BANGKU TAMAN REALISTIS
     const benches = [
       { x: -6.2, z: 3.6, rotY: Math.PI / 2 },
       { x: 6.2, z: 3.6, rotY: -Math.PI / 2 },
@@ -576,7 +677,7 @@ export class ParkPropsBuilder {
       });
     }
 
-    // 9. LAMPU TAMAN KLASIK
+    // 10. LAMPU TAMAN KLASIK
     const lamps = [
       { x: -4.2, z: 14 },
       { x: 4.2, z: 14 },
@@ -584,6 +685,8 @@ export class ParkPropsBuilder {
       { x: 4.2, z: -12 },
       { x: -13, z: -4.2 },
       { x: 13, z: -4.2 },
+      { x: -4.2, z: 34 },
+      { x: 4.2, z: 34 },
     ];
     for (const lp of lamps) {
       const lampPost = new THREE.Group();
@@ -594,7 +697,7 @@ export class ParkPropsBuilder {
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.8, 10), metalMat);
       pole.position.y = 2.1;
       pole.castShadow = true;
-      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), lampGlowMat);
+      const globe = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), this.lampGlowMat);
       globe.position.y = 4.15;
       lampPost.add(base, pole, globe);
       group.add(lampPost);
@@ -609,7 +712,7 @@ export class ParkPropsBuilder {
       });
     }
 
-    // 10. BUNGA & SEMAK HIAS ORGANIK
+    // 11. BUNGA & SEMAK HIAS ORGANIK
     const bushMat = new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.85 });
     const flowerColors = [0xf43f5e, 0xfacc15, 0xa855f7, 0xfb923c];
     const flowerMats = flowerColors.map(
@@ -649,9 +752,20 @@ export class ParkPropsBuilder {
     return { mesh: group, colliders, walkableFloors, interactionZones, cameraObstacles };
   }
 
+  setLampIntensity(intensity) {
+    if (this.lampGlowMat) {
+      this.lampGlowMat.emissiveIntensity = intensity;
+    }
+  }
+
   update(dt) {
     this.elapsed += dt;
     for (const p of this.solarPlanets) {
+      p.angle += p.speed * dt;
+      p.mesh.position.x = Math.cos(p.angle) * p.dist;
+      p.mesh.position.z = Math.sin(p.angle) * p.dist;
+    }
+    for (const p of this.obsPlanets) {
       p.angle += p.speed * dt;
       p.mesh.position.x = Math.cos(p.angle) * p.dist;
       p.mesh.position.z = Math.sin(p.angle) * p.dist;
@@ -660,9 +774,7 @@ export class ParkPropsBuilder {
       f.angle += f.speed * f.dir * dt;
       f.mesh.position.x = Math.cos(f.angle) * f.radius;
       f.mesh.position.z = Math.sin(f.angle) * f.radius;
-      // Hadapkan kepala ikan ke arah renang melingkar
       f.mesh.rotation.y = f.dir > 0 ? -f.angle : -f.angle + Math.PI;
-      // Kibasan ekor ikan
       f.tail.rotation.y = Math.sin(this.elapsed * 9 + f.angle * 3) * 0.45;
     }
   }

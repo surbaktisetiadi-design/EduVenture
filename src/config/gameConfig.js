@@ -1,10 +1,10 @@
 export const gameConfig = {
   world: {
-    groundSize: 220,
+    groundSize: 320,
     pathWidth: 6.2,
     fogColor: 0x9bd6f7,
-    fogNear: 70,
-    fogFar: 210,
+    fogNear: 95,
+    fogFar: 260,
   },
   player: {
     height: 2.5,
@@ -14,12 +14,12 @@ export const gameConfig = {
     crouchSpeed: 3.6,
     jumpForce: 9.8,
     gravity: 24.0,
-    spawnPosition: { x: 0, y: 0, z: 22 },
+    spawnPosition: { x: 0, y: 0, z: 38 },
   },
   camera: {
     fov: 60,
     near: 0.1,
-    far: 340,
+    far: 420,
     distance: 5.8,
     minDistance: 1.15,
     heightOffset: 2.1,
@@ -31,17 +31,17 @@ export const gameConfig = {
   buildings: {
     house: {
       name: 'Rumah Tropis (Gedung Matematika)',
-      position: { x: -24, y: 0, z: -18 },
+      position: { x: -28, y: 0, z: -22 },
       quizTopic: 'Matematika',
     },
     museum: {
       name: 'Museum EduVenture',
-      position: { x: 24, y: 0, z: -20 },
+      position: { x: 28, y: 0, z: -24 },
       quizTopic: 'Sejarah & Sains',
     },
     knowledgeHall: {
       name: 'Gedung 16 Pilar Pengetahuan',
-      position: { x: 0, y: 0, z: -28 },
+      position: { x: 0, y: 0, z: -36 },
       defaultPillars: [
         {
           pillar_index: 0,
@@ -157,28 +157,34 @@ export const gameConfig = {
         },
       ],
     },
+    observatory: {
+      name: 'Observatorium Tata Surya',
+      position: { x: -46, y: 0, z: 34 },
+      quizTopic: 'Astronomi & Antariksa',
+    },
     gazebo: {
       name: 'Gazebo Belajar EduVenture',
-      position: { x: -20, y: 0, z: 16 },
+      position: { x: -24, y: 0, z: 16 },
     },
     kiosk: {
       name: 'Pos Informasi Taman',
-      position: { x: 20, y: 0, z: 14 },
+      position: { x: 22, y: 0, z: 10 },
     },
     gate: {
-      position: { x: 0, y: 0, z: 30 },
+      position: { x: 0, y: 0, z: 48 },
     },
     noticeBoard: {
       position: { x: -5.4, y: 0, z: 9.8 },
     },
     amphitheater: {
-      position: { x: -28, y: 0, z: 2 },
+      position: { x: -34, y: 0, z: -2 },
     },
+    // Kolam Ikan Koi & Jembatan Lengkung dipindahkan menjauh dari Museum ke Tenggara
     pond: {
-      position: { x: 28, y: 0, z: -7 },
+      position: { x: 42, y: 0, z: 24 },
     },
     solarMonument: {
-      position: { x: 12, y: 0, z: 22 },
+      position: { x: 14, y: 0, z: 26 },
     },
   },
   fountain: {
@@ -189,14 +195,18 @@ export const gameConfig = {
     { x: 12, z: 12, scale: 1.15, seed: 22 },
     { x: -14, z: -6, scale: 0.95, seed: 33 },
     { x: 14, z: -6, scale: 1.05, seed: 44 },
-    { x: -38, z: 10, scale: 1.25, seed: 55 },
-    { x: 38, z: 10, scale: 1.15, seed: 66 },
-    { x: -34, z: -32, scale: 1.15, seed: 77 },
-    { x: 34, z: -34, scale: 1.2, seed: 88 },
-    { x: -18, z: -40, scale: 1.0, seed: 99 },
-    { x: 18, z: -40, scale: 0.92, seed: 101 },
-    { x: -32, z: 26, scale: 1.18, seed: 112 },
-    { x: 32, z: 26, scale: 1.08, seed: 123 },
+    { x: -48, z: 14, scale: 1.25, seed: 55 },
+    { x: 48, z: 6, scale: 1.15, seed: 66 },
+    { x: -42, z: -42, scale: 1.15, seed: 77 },
+    { x: 44, z: -42, scale: 1.2, seed: 88 },
+    { x: -20, z: -52, scale: 1.0, seed: 99 },
+    { x: 20, z: -52, scale: 0.92, seed: 101 },
+    { x: -30, z: 48, scale: 1.18, seed: 112 },
+    { x: 32, z: 48, scale: 1.08, seed: 123 },
+    { x: -62, z: -18, scale: 1.3, seed: 134 },
+    { x: 62, z: -16, scale: 1.25, seed: 145 },
+    { x: 58, z: 42, scale: 1.2, seed: 156 },
+    { x: -62, z: 54, scale: 1.22, seed: 167 },
   ],
   rocks: [
     { x: -8.2, z: 7.4, radius: 1.25, seed: 1, cluster: true },
@@ -204,18 +214,20 @@ export const gameConfig = {
     { x: -8.8, z: -8.4, radius: 1.4, seed: 3, cluster: true },
     { x: 8.6, z: -8.0, radius: 1.15, seed: 4, cluster: true },
     { x: -16.5, z: -12.5, radius: 1.55, seed: 5, cluster: true },
-    { x: -34.5, z: -15.0, radius: 1.8, seed: 6, cluster: true },
-    { x: 36.0, z: -16.5, radius: 1.9, seed: 8, cluster: true },
+    { x: -42.5, z: -18.0, radius: 1.8, seed: 6, cluster: true },
+    { x: 44.0, z: -18.5, radius: 1.9, seed: 8, cluster: true },
     { x: -13.0, z: 22.0, radius: 1.45, seed: 9, cluster: true },
-    { x: 18.5, z: 23.5, radius: 1.35, seed: 10, cluster: true },
-    { x: -15.5, z: -28.0, radius: 1.35, seed: 11, cluster: true },
-    { x: 15.5, z: -28.5, radius: 1.5, seed: 12, cluster: true },
+    { x: 20.5, z: 25.5, radius: 1.35, seed: 10, cluster: true },
+    { x: -16.5, z: -34.0, radius: 1.35, seed: 11, cluster: true },
+    { x: 16.5, z: -34.5, radius: 1.5, seed: 12, cluster: true },
   ],
   knowledgeOrbs: [
-    { x: -20, y: 1.3, z: 16, fact: 'Gazebo persegi bersisi 5 m memiliki luas 25 m²!' },
-    { x: 26.5, y: 5.0, z: -24.2, fact: 'Gravitasi Bumi menarik semua benda ke pusat massa.' },
+    { x: -24, y: 1.3, z: 16, fact: 'Gazebo persegi bersisi 5 m memiliki luas 25 m²!' },
+    { x: 30.5, y: 5.0, z: -28.2, fact: 'Gravitasi Bumi menarik semua benda ke pusat massa.' },
     { x: 0, y: 1.6, z: 0, fact: 'Kondensasi mengubah uap air menjadi titik awan.' },
-    { x: 0, y: 1.5, z: -28, fact: 'Dekati setiap pilar di Gedung 16 Pilar Pengetahuan untuk membuka web mapel!' },
+    { x: 0, y: 1.5, z: -36, fact: 'Dekati setiap pilar di Gedung 16 Pilar Pengetahuan untuk membuka web mapel!' },
+    { x: 42, y: 2.3, z: 24, fact: 'Jembatan lengkung mendistribusikan beban ke kedua tumpuan ujungnya!' },
+    { x: -46, y: 1.5, z: 34, fact: 'Planet-planet mengorbit Matahari karena gaya gravitasi bintang induknya.' },
   ],
   npcs: [
     {
@@ -233,7 +245,7 @@ export const gameConfig = {
         { x: 10.5, z: 12.5 },
       ],
       dialog:
-        'Halo! Di ujung jalan utara ada Gedung 16 Pilar Pengetahuan.\nSetiap pilar di sana terhubung ke halaman web mata pelajaran yang disiapkan guru!',
+        'Halo! Di ujung jalan utara ada Gedung 16 Pilar Pengetahuan.\nSekarang taman ini juga jauh lebih luas, ada Observatorium Tata Surya di barat daya dan Kolam Ikan Koi di tenggara!',
     },
     {
       id: 'npc-siti',
@@ -251,7 +263,7 @@ export const gameConfig = {
         { x: -15.5, z: 16.5 },
       ],
       dialog:
-        'Selamat datang di Gazebo Belajar!\nKamu juga bisa duduk di Amfiteater Batu di sebelah utara gazebo atau menyeberangi Jembatan Kolam Ikan di sisi timur.',
+        'Selamat datang di Gazebo Belajar!\nKamu bisa berjalan ke Observatorium berkubah biru di sebelah barat daya untuk mencoba Kuis Astronomi.',
     },
     {
       id: 'npc-guide',
@@ -260,7 +272,7 @@ export const gameConfig = {
       pantsColor: 0x1e293b,
       hairColor: 0x334155,
       scale: 0.98,
-      position: { x: 20.5, y: 0, z: -11.0 },
+      position: { x: 24.5, y: 0, z: -15.0 },
       patrol: [],
       dialog:
         'Selamat datang di Museum EduVenture!\nSilakan masuk melalui pintu kaca otomatis. Naiklah ke lantai 2 lewat tangga di sisi kiri untuk melihat Piala Emas dan mengikuti Kuis Sejarah & Sains.',
@@ -270,35 +282,52 @@ export const gameConfig = {
     Matematika: [
       {
         q: 'Sebuah ruangan pada Rumah Tropis memiliki panjang 6 m, lebar 4 m, dan tinggi 3 m. Berapakah volumenya?',
-        options: ['72 m³', '54 m³', '24 m³', '13 m³'],
+        options: ['72 m³', '54 m³', '24 m³', '13 m³', '36 m³'],
         answer: 0,
       },
       {
         q: 'Jika berjalan sejauh 12 meter ke utara lalu 5 meter ke timur, berapakah jarak terpendek dari titik awal?',
-        options: ['17 meter', '13 meter', '15 meter', '10 meter'],
+        options: ['17 meter', '13 meter', '15 meter', '10 meter', '14 meter'],
         answer: 1,
       },
       {
         q: 'Gazebo Belajar memiliki alas persegi dengan sisi 5 meter. Berapakah luas lantai Gazebo tersebut?',
-        options: ['20 m²', '25 m²', '15 m²', '30 m²'],
+        options: ['20 m²', '25 m²', '15 m²', '30 m²', '35 m²'],
         answer: 1,
       },
     ],
     'Sejarah & Sains': [
       {
         q: 'Di Museum EduVenture terdapat artefak emas di lantai 2. Gaya apakah yang menarik benda jatuh ke bawah?',
-        options: ['Gaya Gesek', 'Gaya Magnet', 'Gaya Gravitasi', 'Gaya Pegas'],
+        options: ['Gaya Gesek', 'Gaya Magnet', 'Gaya Gravitasi', 'Gaya Pegas', 'Gaya Listrik'],
         answer: 2,
       },
       {
         q: 'Batu andesit yang banyak ditemukan di taman dan arsitektur Indonesia termasuk jenis batuan apa?',
-        options: ['Batuan Sedimen', 'Batuan Beku', 'Batuan Metamorf', 'Batuan Kapur'],
+        options: ['Batuan Sedimen', 'Batuan Beku', 'Batuan Metamorf', 'Batuan Kapur', 'Batuan Apung'],
         answer: 1,
       },
       {
         q: 'Awan di langit terbentuk dari uap air yang mengalami pendinginan menjadi titik-titik air. Proses ini disebut?',
-        options: ['Evaporasi', 'Kondensasi', 'Sublimasi', 'Infiltrasi'],
+        options: ['Evaporasi', 'Kondensasi', 'Sublimasi', 'Infiltrasi', 'Presipitasi'],
         answer: 1,
+      },
+    ],
+    'Astronomi & Antariksa': [
+      {
+        q: 'Planet terbesar dalam Tata Surya kita yang memiliki Bintik Merah Raksasa adalah...',
+        options: ['Saturnus', 'Uranus', 'Jupiter', 'Neptunus', 'Mars'],
+        answer: 2,
+      },
+      {
+        q: 'Benda langit yang menjadi pusat revolusi seluruh planet di Tata Surya adalah...',
+        options: ['Bulan', 'Matahari', 'Bintang Sirius', 'Galaksi Andromeda', 'Sabuk Asteroid'],
+        answer: 1,
+      },
+      {
+        q: 'Planet yang terkenal dengan sistem cincin es dan batuan yang sangat jelas terlihat dari teleskop adalah...',
+        options: ['Merkurius', 'Venus', 'Mars', 'Saturnus', 'Bumi'],
+        answer: 3,
       },
     ],
   },
