@@ -1,4 +1,4 @@
-]import { gameConfig } from '../config/gameConfig.js';
+import { gameConfig } from '../config/gameConfig.js';
 import { LobbyUI } from './LobbyUI.js';
 
 export class HudUI {
