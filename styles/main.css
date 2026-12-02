@@ -31,6 +31,7 @@ input, select, textarea {
   pointer-events: none;
   z-index: 40;
 }
+
 #top-bar {
   position: absolute;
   top: 14px;
@@ -144,24 +145,37 @@ input, select, textarea {
   font-size: 14px;
   font-weight: 700;
   box-shadow: 0 8px 20px rgba(0,0,0,0.3);
-  z-index: 25;
+  z-index: 68;
   text-align: center;
   max-width: 90%;
 }
 
 /* Teacher Panel */
 .teacher-panel {
-  position: absolute;
-  top: 58px;
-  right: 14px;
-  width: 285px;
-  background: rgba(15, 23, 42, 0.9);
+  position: fixed !important;
+  top: 46px !important;
+  right: 10px !important;
+  width: 280px !important;
+  max-height: calc(100vh - 56px) !important;
+  overflow-y: auto !important;
+  -webkit-overflow-scrolling: touch !important;
+  background: rgba(15, 23, 42, 0.94);
   color: #f8fafc;
   border-radius: 14px;
   padding: 12px;
-  pointer-events: auto;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  backdrop-filter: blur(6px);
+  pointer-events: auto !important;
+  touch-action: pan-y !important;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  backdrop-filter: blur(8px);
+  z-index: 64 !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5) !important;
+}
+
+.teacher-panel button,
+.teacher-panel select,
+.teacher-panel input {
+  pointer-events: auto !important;
+  touch-action: manipulation !important;
 }
 
 .teacher-panel h3 {
@@ -338,7 +352,7 @@ input, select, textarea {
   display: flex;
   align-items: center;
   justify-content: center;
-  z-index: 50;
+  z-index: 80;
   padding: 16px;
 }
 
@@ -658,18 +672,19 @@ input, select, textarea {
   from { width: 0%; }
   to { width: 100%; }
 }
+
 /* Minimap Radar v5 */
 #minimap-canvas {
-  position: absolute;
-  top: 58px;
-  left: 14px;
-  width: 124px;
-  height: 124px;
+  position: fixed !important;
+  top: 46px !important;
+  left: 10px !important;
+  width: 96px !important;
+  height: 96px !important;
   border-radius: 50%;
   border: 2px solid rgba(56, 189, 248, 0.65);
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
-  pointer-events: none;
-  z-index: 12;
+  pointer-events: none !important;
+  z-index: 20 !important;
 }
 
 /* Pengingat Layar Miring untuk HP Portrait */
@@ -701,6 +716,7 @@ input, select, textarea {
   color: #cbd5e1;
   line-height: 1.5;
 }
+
 /* Podium Peringkat Akhir Kuis v5 */
 .podium-container {
   display: flex;
@@ -762,6 +778,7 @@ input, select, textarea {
   height: 64px;
   background: linear-gradient(180deg, #d97706, #92400e);
 }
+
 /* =========================================================
    PERAPIHAN HUD LEGA & PERBAIKAN KLIK TOMBOL (v5)
    ========================================================= */
@@ -814,17 +831,6 @@ input, select, textarea {
 .btn-logout-pill {
   background: rgba(220, 38, 38, 0.9) !important;
   border-color: rgba(254, 202, 202, 0.4) !important;
-}
-
-/* Minimap ringkas di bawah bar atas */
-#minimap-canvas {
-  position: fixed !important;
-  top: 46px !important;
-  left: 10px !important;
-  width: 96px !important;
-  height: 96px !important;
-  z-index: 20 !important;
-  pointer-events: none !important;
 }
 
 /* Widget Misi Eksplorasi (collapsible, tidak menutupi joystick) */
@@ -883,6 +889,18 @@ input, select, textarea {
     top: 42px !important;
     left: 100px !important;
     width: 195px !important;
+  }
+
+  .teacher-panel {
+    top: 42px !important;
+    width: 255px !important;
+    max-height: calc(100vh - 50px) !important;
+    padding: 10px !important;
+  }
+
+  .teacher-panel .mini-btn {
+    padding: 6px 8px !important;
+    font-size: 11px !important;
   }
 
   .compact-social-bar {
