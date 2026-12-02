@@ -44,8 +44,10 @@ export class InputManager {
   }
 
   _bindMouse() {
-    this.canvas.addEventListener('click', () => {
+    this.canvas.addEventListener('click', (event) => {
       if (!this.enabled) return;
+      this.eventBus?.emit('worldclick', event);
+      if (event.defaultPrevented) return;
       if (document.pointerLockElement !== this.canvas && this.canvas.requestPointerLock) {
         this.canvas.requestPointerLock();
       }
@@ -108,6 +110,12 @@ export class InputManager {
         lookTouchId = touch.identifier;
         lastLookX = touch.clientX;
         lastLookY = touch.clientY;
+      });
+
+      lookZone.addEventListener('click', (event) => {
+        if (this.enabled) {
+          this.eventBus?.emit('worldclick', event);
+        }
       });
 
       lookZone.addEventListener('touchmove', (e) => {

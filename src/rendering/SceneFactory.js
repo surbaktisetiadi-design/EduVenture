@@ -5,6 +5,7 @@ import { AmbientLife } from './AmbientLife.js';
 import { HouseModel } from './models/HouseModel.js';
 import { MuseumModel } from './models/MuseumModel.js';
 import { KnowledgeHallModel } from './models/KnowledgeHallModel.js';
+import { SolarSystemObservatoryModel } from './models/SolarSystemObservatoryModel.js';
 import { ParkPropsBuilder } from './models/GazeboModel.js';
 import { NPC } from '../entities/NPC.js';
 
@@ -18,6 +19,7 @@ export class SceneFactory {
     this.fountainDrops = [];
     this.npcs = [];
     this.orbs = [];
+    this.observatoryModel = null;
     this.museumModel = null;
     this.knowledgeHallModel = null;
     this.parkPropsBuilder = null;
@@ -35,6 +37,7 @@ export class SceneFactory {
     this._buildTrees();
     this._buildBuildings();
     this._buildParkProps();
+    this._buildObservatory();
     this._buildNPCs();
     this._buildKnowledgeOrbs();
     this.ambientLife = new AmbientLife(this.scene);
@@ -154,6 +157,29 @@ export class SceneFactory {
     plaza.receiveShadow = true;
 
     this.scene.add(pathNS, pathEW, plaza);
+
+    const addPathSegment = (start, end, width = 4.4) => {
+      const dx = end.x - start.x;
+      const dz = end.z - start.z;
+      const length = Math.hypot(dx, dz);
+      const path = new THREE.Mesh(
+        new THREE.BoxGeometry(width, 0.06, length),
+        pathMatNS
+      );
+      path.position.set((start.x + end.x) / 2, 0.03, (start.z + end.z) / 2);
+      path.rotation.y = Math.atan2(dx, dz);
+      path.receiveShadow = true;
+      this.scene.add(path);
+    };
+
+    addPathSegment({ x: 0, z: -17.3 }, { x: -28, z: -17.3 });
+    addPathSegment({ x: 0, z: -17.3 }, { x: 28, z: -17.3 });
+    addPathSegment({ x: -24, z: 0 }, { x: -24, z: 12.8 });
+    addPathSegment({ x: 0, z: 10 }, { x: 17, z: 10 });
+    addPathSegment({ x: -40, z: 0 }, { x: -40, z: 26 });
+    addPathSegment({ x: -40, z: 26 }, { x: -36.5, z: 34 });
+    addPathSegment({ x: 0, z: 24 }, { x: 36, z: 24 });
+    addPathSegment({ x: 0, z: 26 }, { x: 9, z: 26 });
   }
 
   _buildPerimeterHillsAndForest() {
@@ -453,6 +479,16 @@ export class SceneFactory {
     this.cameraObstacles.push(...res.cameraObstacles);
   }
 
+  _buildObservatory() {
+    this.observatoryModel = new SolarSystemObservatoryModel(gameConfig.buildings.observatory);
+    const res = this.observatoryModel.build();
+    this.scene.add(res.mesh);
+    this.colliders.push(...res.colliders);
+    this.walkableFloors.push(...res.walkableFloors);
+    this.interactionZones.push(res.interactionZone);
+    this.cameraObstacles.push(...res.cameraObstacles);
+  }
+
   _buildNPCs() {
     for (const cfg of gameConfig.npcs) {
       const npc = new NPC(cfg);
@@ -516,6 +552,9 @@ export class SceneFactory {
     }
     if (this.parkPropsBuilder) {
       this.parkPropsBuilder.update(dt);
+    }
+    if (this.observatoryModel) {
+      this.observatoryModel.update(dt);
     }
     if (this.ambientLife) {
       this.ambientLife.update(dt);

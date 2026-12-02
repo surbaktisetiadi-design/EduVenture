@@ -74,6 +74,7 @@ export class Game {
 
     this.score = 0;
     this.activeInteraction = null;
+    this.interactionRaycaster = new THREE.Raycaster();
     this._setupInteractionModals();
     this._setupTimeOfDayControl();
     this._renderMissionWidget();
@@ -482,6 +483,8 @@ export class Game {
             promptText = `Tekan [E] atau Ketuk untuk Kuis ${zone.topic}`;
           } else if (zone.type === 'webpage') {
             promptText = `Tekan [E] atau Ketuk untuk Membuka Web Mapel: ${zone.subjectName}`;
+          } else if (zone.type === 'knowledge') {
+            promptText = 'Klik atau ketuk Matahari dan planet untuk membaca pengetahuan';
           }
           found = { ...zone, prompt: promptText };
           break;
@@ -506,6 +509,36 @@ export class Game {
       promptEl.classList.add('hidden');
       btnInteract.classList.add('hidden');
     }
+  }
+
+  _handleWorldClick(event) {
+    if (!this.localPlayer || this.activeInteraction?.type !== 'knowledge') return;
+
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return;
+
+    const pointer = document.pointerLockElement === this.canvas
+      ? new THREE.Vector2(0, 0)
+      : new THREE.Vector2(
+        ((event.clientX - rect.left) / rect.width) * 2 - 1,
+        -((event.clientY - rect.top) / rect.height) * 2 + 1
+      );
+    this.interactionRaycaster.setFromCamera(pointer, this.renderer.camera);
+    const knowledge = this.sceneFactory.observatoryModel?.pick(this.interactionRaycaster);
+    if (!knowledge) return;
+
+    event.preventDefault();
+    this._showInfoModal(`🪐 ${knowledge.title}`, knowledge.body);
+  }
+
+  _showInfoModal(title, body) {
+    if (document.pointerLockElement) {
+      document.exitPointerLock();
+    }
+
+    document.getElementById('info-title').textContent = title;
+    document.getElementById('info-body').textContent = body;
+    document.getElementById('info-modal').classList.remove('hidden');
   }
 
   async _openLiveQuizQuestion(topic, questionIndex) {
@@ -944,9 +977,6 @@ export class Game {
     document.getElementById('close-podium')?.addEventListener('click', () => podiumModal?.classList.add('hidden'));
     document.getElementById('ok-podium')?.addEventListener('click', () => podiumModal?.classList.add('hidden'));
 
-    const infoModal = document.getElementById('info-modal');
-    const infoTitle = document.getElementById('info-title');
-    const infoBody = document.getElementById('info-body');
     const closeInfo = document.getElementById('close-info');
     const okInfo = document.getElementById('ok-info');
 
@@ -1042,12 +1072,14 @@ export class Game {
       } else if (this.activeInteraction.type === 'webpage') {
         this._openSubjectWebModal(this.activeInteraction);
       } else {
-        infoTitle.textContent = this.activeInteraction.title || this.activeInteraction.label;
-        infoBody.textContent = this.activeInteraction.body || '';
-        infoModal.classList.remove('hidden');
+        this._showInfoModal(
+          this.activeInteraction.title || this.activeInteraction.label,
+          this.activeInteraction.body || ''
+        );
       }
     };
 
+    this.eventBus.on('worldclick', (event) => this._handleWorldClick(event));
     this.eventBus.on('interact', handleInteract);
     promptEl.addEventListener('click', handleInteract);
     btnInteract.addEventListener('click', handleInteract);

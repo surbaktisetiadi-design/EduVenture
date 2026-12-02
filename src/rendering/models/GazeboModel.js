@@ -5,7 +5,6 @@ export class ParkPropsBuilder {
   constructor(config) {
     this.config = config;
     this.solarPlanets = [];
-    this.obsPlanets = [];
     this.koiFish = [];
     this.lampGlowMat = null;
     this.elapsed = 0;
@@ -158,149 +157,7 @@ export class ParkPropsBuilder {
     gate.add(archBeam);
     group.add(gate);
 
-    // 3. GEDUNG OBSERVATORIUM TATA SURYA (Baru di Barat Daya)
-    const obsCfg = this.config.buildings.observatory;
-    if (obsCfg) {
-      const ob = obsCfg.position;
-      const obsGroup = new THREE.Group();
-      obsGroup.position.set(ob.x, 0, ob.z);
-
-      const obsFloor = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 8.0, 0.35, 32), andesiteMat);
-      obsFloor.position.y = 0.175;
-      obsFloor.receiveShadow = true;
-      obsGroup.add(obsFloor);
-
-      // Dinding melingkar dengan celah pintu masuk di sisi timur (+X)
-      const wallSegs = 20;
-      const wallR = 6.8;
-      for (let i = 0; i < wallSegs; i++) {
-        const ang = (i / wallSegs) * Math.PI * 2;
-        // Sisakan bukaan pintu menghadap ke timur (sudut dekat 0)
-        if (Math.abs(Math.sin(ang)) < 0.32 && Math.cos(ang) > 0.7) continue;
-
-        const wx = Math.cos(ang) * wallR;
-        const wz = Math.sin(ang) * wallR;
-        const wallBlock = new THREE.Mesh(new THREE.BoxGeometry(0.65, 4.2, 2.3), stuccoMat);
-        wallBlock.position.set(wx, 2.3, wz);
-        wallBlock.rotation.y = -ang;
-        wallBlock.castShadow = true;
-        wallBlock.receiveShadow = true;
-        obsGroup.add(wallBlock);
-        cameraObstacles.push(wallBlock);
-
-        colliders.push({
-          type: 'cylinder',
-          x: ob.x + wx,
-          z: ob.z + wz,
-          radius: 0.85,
-          minY: 0,
-          maxY: 4.5,
-        });
-      }
-
-      // Kubah Observatorium Biru Transparan
-      const domeMat = new THREE.MeshPhysicalMaterial({
-        color: 0x1d4ed8,
-        emissive: 0x1e3a8a,
-        emissiveIntensity: 0.35,
-        roughness: 0.2,
-        transparent: true,
-        opacity: 0.65,
-      });
-      const dome = new THREE.Mesh(
-        new THREE.SphereGeometry(6.9, 28, 16, 0, Math.PI * 2, 0, Math.PI * 0.5),
-        domeMat
-      );
-      dome.position.y = 4.35;
-      obsGroup.add(dome);
-
-      // Papan Nama Observatorium di atas pintu masuk (+X)
-      const obsSignTex = TextureFactory.createSignTexture(
-        'OBSERVATORIUM TATA SURYA',
-        ['Diorama Planet & Kuis Astronomi'],
-        '#1e1b4b',
-        '#e0e7ff',
-        '#38bdf8'
-      );
-      const obsSign = new THREE.Mesh(
-        new THREE.BoxGeometry(0.25, 1.0, 4.4),
-        new THREE.MeshStandardMaterial({ map: obsSignTex })
-      );
-      obsSign.position.set(7.1, 4.1, 0);
-      obsGroup.add(obsSign);
-
-      // Diorama Tata Surya Raksasa di tengah ruangan observatorium
-      const centerSun = new THREE.Mesh(
-        new THREE.SphereGeometry(0.95, 24, 24),
-        new THREE.MeshStandardMaterial({
-          color: 0xfacc15,
-          emissive: 0xf97316,
-          emissiveIntensity: 1.4,
-        })
-      );
-      centerSun.position.y = 2.5;
-      obsGroup.add(centerSun);
-
-      const obsOrbits = [
-        { r: 0.16, dist: 1.7, color: 0x94a3b8, speed: 1.5 },
-        { r: 0.24, dist: 2.4, color: 0xfbbf24, speed: 1.15 },
-        { r: 0.26, dist: 3.1, color: 0x38bdf8, speed: 0.9 },
-        { r: 0.21, dist: 3.8, color: 0xef4444, speed: 0.72 },
-        { r: 0.45, dist: 4.7, color: 0xf59e0b, speed: 0.48 },
-        { r: 0.38, dist: 5.6, color: 0xfde047, speed: 0.35 },
-      ];
-      obsOrbits.forEach((p, idx) => {
-        const ring = new THREE.Mesh(
-          new THREE.TorusGeometry(p.dist, 0.025, 8, 48),
-          new THREE.MeshBasicMaterial({ color: 0x60a5fa })
-        );
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = 2.5;
-        obsGroup.add(ring);
-
-        const planetMesh = new THREE.Mesh(
-          new THREE.SphereGeometry(p.r, 16, 16),
-          new THREE.MeshStandardMaterial({ color: p.color, roughness: 0.35 })
-        );
-        planetMesh.position.y = 2.5;
-        obsGroup.add(planetMesh);
-        this.obsPlanets.push({
-          mesh: planetMesh,
-          dist: p.dist,
-          speed: p.speed,
-          angle: idx * 1.1,
-        });
-      });
-
-      walkableFloors.push({
-        type: 'cylinder',
-        x: ob.x,
-        z: ob.z,
-        radius: 7.5,
-        topY: 0.35,
-      });
-      colliders.push({
-        type: 'cylinder',
-        x: ob.x,
-        z: ob.z,
-        radius: 1.1,
-        minY: 0,
-        maxY: 3.5,
-      });
-
-      interactionZones.push({
-        type: 'quiz',
-        topic: obsCfg.quizTopic,
-        x: ob.x + 2.4,
-        z: ob.z,
-        radius: 2.6,
-        label: 'Diorama Tata Surya (Kuis Astronomi)',
-      });
-
-      group.add(obsGroup);
-    }
-
-    // 4. AMFITEATER MINI BATU ALAM (Sisi Barat)
+    // 3. AMFITEATER MINI BATU ALAM (Sisi Barat)
     const am = this.config.buildings.amphitheater.position;
     const amphi = new THREE.Group();
     amphi.position.set(am.x, 0, am.z);
@@ -573,7 +430,8 @@ export class ParkPropsBuilder {
         '• Utara Tengah: Gedung 16 Pilar Pengetahuan (Buka Web Mata Pelajaran)\n' +
         '• Barat Laut: Rumah Tropis (Kuis Matematika)\n' +
         '• Timur Laut: Museum EduVenture (Interior 2 Lantai & Kuis Sains)\n' +
-        '• Barat Daya: Observatorium Tata Surya (Diorama Planet & Kuis Astronomi)\n' +
+        '• Barat Daya: Observatorium Tata Surya (Klik planet untuk membaca pengetahuan)\n' +
+        '• Jalan batu menghubungkan pintu masuk dengan gedung dan area utama\n' +
         '• Barat: Amfiteater Batu & Gazebo Belajar\n' +
         '• Tenggara: Kolam Ikan Koi & Jembatan Lengkung',
     });
@@ -761,11 +619,6 @@ export class ParkPropsBuilder {
   update(dt) {
     this.elapsed += dt;
     for (const p of this.solarPlanets) {
-      p.angle += p.speed * dt;
-      p.mesh.position.x = Math.cos(p.angle) * p.dist;
-      p.mesh.position.z = Math.sin(p.angle) * p.dist;
-    }
-    for (const p of this.obsPlanets) {
       p.angle += p.speed * dt;
       p.mesh.position.x = Math.cos(p.angle) * p.dist;
       p.mesh.position.z = Math.sin(p.angle) * p.dist;

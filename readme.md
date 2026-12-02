@@ -10,7 +10,7 @@
    - Aula marmer megah dengan 4 Pilar Mapel bercahaya yang terhubung ke tabel `knowledge_pillars` di Supabase.
    - Membuka halaman web materi dari situs luar melalui pop-up `<iframe>` lengkap dengan tombol cadangan *Buka di Tab Baru*.
 5. **Lingkungan Hidup & Tidak Kosong**:
-   - Pagar batu andesit & besi tempa di sisi selatan, sabuk hutan pohon & bukit landai di sekeliling batas dunia, kolam ikan & jembatan kayu lengkung, amfiteater batu, monumen tata surya, serta satwa aktif.
+   - Jalur batu menuju gedung dan area utama, observatorium berkubah dengan model Matahari dan delapan planet yang bisa diklik untuk membaca pengetahuan, kolam ikan & jembatan kayu lengkung, amfiteater batu, serta satwa aktif.
 
 ## Cara Menjalankan
 1. Jalankan file `supabase_setup.sql` di **SQL Editor** proyek Supabase Anda.

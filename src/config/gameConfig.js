@@ -160,7 +160,6 @@ export const gameConfig = {
     observatory: {
       name: 'Observatorium Tata Surya',
       position: { x: -46, y: 0, z: 34 },
-      quizTopic: 'Astronomi & Antariksa',
     },
     gazebo: {
       name: 'Gazebo Belajar EduVenture',
@@ -265,7 +264,7 @@ export const gameConfig = {
         { x: -15.5, z: 16.5 },
       ],
       dialog:
-        'Selamat datang di Gazebo Belajar!\nKamu bisa berjalan ke Observatorium berkubah biru di sebelah barat daya untuk mencoba Kuis Astronomi.',
+        'Selamat datang di Gazebo Belajar!\nKamu bisa berjalan ke Observatorium berkubah biru di barat daya, lalu klik Matahari atau planet untuk membaca pengetahuannya.',
     },
     {
       id: 'npc-guide',
@@ -314,23 +313,6 @@ export const gameConfig = {
         q: 'Awan di langit terbentuk dari uap air yang mengalami pendinginan menjadi titik-titik air. Proses ini disebut?',
         options: ['Evaporasi', 'Kondensasi', 'Sublimasi', 'Infiltrasi', 'Presipitasi'],
         answer: 1,
-      },
-    ],
-    'Astronomi & Antariksa': [
-      {
-        q: 'Planet terbesar dalam Tata Surya kita yang memiliki Bintik Merah Raksasa adalah...',
-        options: ['Saturnus', 'Uranus', 'Jupiter', 'Neptunus', 'Mars'],
-        answer: 2,
-      },
-      {
-        q: 'Benda langit yang menjadi pusat revolusi seluruh planet di Tata Surya adalah...',
-        options: ['Bulan', 'Matahari', 'Bintang Sirius', 'Galaksi Andromeda', 'Sabuk Asteroid'],
-        answer: 1,
-      },
-      {
-        q: 'Planet yang terkenal dengan sistem cincin es dan batuan yang sangat jelas terlihat dari teleskop adalah...',
-        options: ['Merkurius', 'Venus', 'Mars', 'Saturnus', 'Bumi'],
-        answer: 3,
       },
     ],
   },
