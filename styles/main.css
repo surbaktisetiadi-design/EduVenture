@@ -763,24 +763,131 @@ input, select, textarea {
   height: 64px;
   background: linear-gradient(180deg, #d97706, #92400e);
 }
-/* Widget Misi Eksplorasi v5 */
-.mission-widget {
-  position: fixed;
-  top: 204px;
-  left: 14px;
-  width: 215px;
-  background: rgba(15, 23, 42, 0.8);
-  backdrop-filter: blur(8px);
-  border: 1px solid rgba(255, 255, 255, 0.16);
-  border-radius: 12px;
-  padding: 9px 11px;
-  color: #f8fafc;
-  pointer-events: none;
-  z-index: 15;
+/* =========================================================
+   PERAPIHAN HUD LEGA & PERBAIKAN KLIK TOMBOL (v5)
+   ========================================================= */
+.compact-top-bar {
+  position: fixed !important;
+  top: 8px !important;
+  left: 10px !important;
+  right: 10px !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  justify-content: space-between !important;
+  align-items: center !important;
+  gap: 6px !important;
+  z-index: 60 !important;
+  pointer-events: none !important;
 }
 
-@media (max-width: 768px) {
+.top-bar-left,
+.top-bar-right {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  pointer-events: none;
+}
+
+.compact-top-bar .badge {
+  padding: 5px 9px !important;
+  font-size: 11px !important;
+  white-space: nowrap !important;
+  border-radius: 999px !important;
+}
+
+.hud-interactive-btn {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+  position: relative;
+  z-index: 65 !important;
+  border: 1px solid rgba(255, 255, 255, 0.28) !important;
+  background: rgba(15, 23, 42, 0.85) !important;
+  color: #ffffff !important;
+  font-weight: 600 !important;
+  touch-action: manipulation;
+}
+
+.hud-interactive-btn:hover,
+.hud-interactive-btn:active {
+  background: rgba(37, 99, 235, 0.92) !important;
+}
+
+.btn-logout-pill {
+  background: rgba(220, 38, 38, 0.9) !important;
+  border-color: rgba(254, 202, 202, 0.4) !important;
+}
+
+/* Minimap ringkas di bawah bar atas */
+#minimap-canvas {
+  position: fixed !important;
+  top: 46px !important;
+  left: 10px !important;
+  width: 96px !important;
+  height: 96px !important;
+  z-index: 20 !important;
+  pointer-events: none !important;
+}
+
+/* Widget Misi Eksplorasi (collapsible, tidak menutupi joystick) */
+.mission-widget {
+  position: fixed !important;
+  top: 46px !important;
+  left: 114px !important;
+  width: 215px !important;
+  background: rgba(15, 23, 42, 0.88) !important;
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.2) !important;
+  border-radius: 12px !important;
+  padding: 8px 10px !important;
+  color: #f8fafc !important;
+  pointer-events: auto !important;
+  z-index: 55 !important;
+}
+
+/* Bar Emote & Quick Chat lebih ramping di paling bawah */
+.compact-social-bar {
+  position: fixed !important;
+  bottom: 8px !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  display: flex !important;
+  flex-wrap: nowrap !important;
+  gap: 5px !important;
+  max-width: 94vw !important;
+  overflow-x: auto !important;
+  padding: 3px 6px !important;
+  z-index: 45 !important;
+  pointer-events: auto !important;
+}
+
+.compact-social-bar .social-btn {
+  padding: 5px 9px !important;
+  font-size: 11px !important;
+  white-space: nowrap !important;
+  pointer-events: auto !important;
+}
+
+/* Penyesuaian khusus layar HP / Tablet kecil agar tidak bertumpuk */
+@media (max-width: 900px) {
+  .location-pill,
+  #controls-hint {
+    display: none !important;
+  }
+
+  #minimap-canvas {
+    width: 82px !important;
+    height: 82px !important;
+    top: 42px !important;
+  }
+
   .mission-widget {
-    display: none;
+    top: 42px !important;
+    left: 100px !important;
+    width: 195px !important;
+  }
+
+  .compact-social-bar {
+    bottom: 6px !important;
+    max-width: 56vw !important;
   }
 }

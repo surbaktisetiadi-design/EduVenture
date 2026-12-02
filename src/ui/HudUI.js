@@ -22,7 +22,7 @@ export class HudUI {
 
   init(roomCode, userMeta) {
     this.uiLayer.classList.remove('hidden');
-    document.getElementById('room-box').textContent = `🏫 Ruang: ${roomCode.toUpperCase()}`;
+    document.getElementById('room-box').textContent = `🏫 ${roomCode.toUpperCase()}`;
     if (userMeta.role === 'teacher') {
       this.teacherPanel.classList.remove('hidden');
       this.populatePillarBroadcastSelect(gameConfig.buildings.knowledgeHall.defaultPillars);
@@ -51,8 +51,25 @@ export class HudUI {
   }
 
   _bindEvents() {
+    // Mencegah klik/sentuhan pada elemen HUD tembus ke kontrol kamera 3D
+    document.querySelectorAll('.hud-interactive-btn, .social-btn, .mission-widget').forEach((el) => {
+      el.addEventListener('pointerdown', (e) => e.stopPropagation());
+      el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    });
+
+    const missionWidget = document.getElementById('mission-widget');
+    document.getElementById('btn-toggle-mission')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      missionWidget?.classList.toggle('hidden');
+    });
+    document.getElementById('btn-close-mission')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      missionWidget?.classList.add('hidden');
+    });
+
     document.querySelectorAll('.social-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
         if (btn.dataset.emote) {
           this.handlers.onEmote(btn.dataset.emote, btn.dataset.hand === '1');
         } else if (btn.dataset.chat) {
@@ -63,48 +80,48 @@ export class HudUI {
 
     const btnFullscreen = document.getElementById('btn-fullscreen-toggle');
     if (btnFullscreen) {
-      btnFullscreen.addEventListener('click', async () => {
-        if (!document.fullscreenElement) {
-          await document.documentElement.requestFullscreen?.();
-          await screen.orientation?.lock?.('landscape').catch(() => {});
-        } else {
-          await document.exitFullscreen?.();
+      btnFullscreen.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        try {
+          if (!document.fullscreenElement) {
+            await document.documentElement.requestFullscreen?.();
+            await screen.orientation?.lock?.('landscape').catch(() => {});
+          } else {
+            await document.exitFullscreen?.();
+          }
+        } catch (err) {
+          console.warn('Fullscreen tidak didukung browser ini:', err);
         }
       });
     }
 
     const btnLogout = document.getElementById('btn-logout');
     if (btnLogout) {
-      btnLogout.addEventListener('click', () => {
+      btnLogout.addEventListener('click', (e) => {
+        e.stopPropagation();
         LobbyUI.clearSession();
         window.location.reload();
       });
     }
 
-    document.getElementById('btn-summon').addEventListener('click', () => {
+    document.getElementById('btn-summon')?.addEventListener('click', () => {
       this.handlers.onSummonStudents();
     });
 
-    document.getElementById('btn-manage-pillars').addEventListener('click', () => {
+    document.getElementById('btn-manage-pillars')?.addEventListener('click', () => {
       this.handlers.onOpenPillarEditor();
     });
 
-    const btnManageQuizzes = document.getElementById('btn-manage-quizzes');
-    if (btnManageQuizzes) {
-      btnManageQuizzes.addEventListener('click', () => {
-        this.handlers.onOpenQuizEditor();
-      });
-    }
+    document.getElementById('btn-manage-quizzes')?.addEventListener('click', () => {
+      this.handlers.onOpenQuizEditor();
+    });
 
-    const btnBroadcastPillar = document.getElementById('btn-broadcast-pillar');
-    if (btnBroadcastPillar) {
-      btnBroadcastPillar.addEventListener('click', () => {
-        const select = document.getElementById('broadcast-pillar-select');
-        const pillarIndex = Number(select?.value || 0);
-        this.network.sendTeacherCommand('open_pillar_web', { pillarIndex });
-        this.showBanner(`🌐 Membuka web Pilar ${pillarIndex + 1} di layar seluruh siswa!`);
-      });
-    }
+    document.getElementById('btn-broadcast-pillar')?.addEventListener('click', () => {
+      const select = document.getElementById('broadcast-pillar-select');
+      const pillarIndex = Number(select?.value || 0);
+      this.network.sendTeacherCommand('open_pillar_web', { pillarIndex });
+      this.showBanner(`🌐 Membuka web Pilar ${pillarIndex + 1} di layar seluruh siswa!`);
+    });
 
     const btnStartQuiz = document.getElementById('btn-live-quiz');
     const btnNextQuiz = document.getElementById('btn-next-quiz');
@@ -112,7 +129,7 @@ export class HudUI {
     const topicSelect = document.getElementById('live-quiz-topic');
     const statusLabel = document.getElementById('live-quiz-status');
 
-    btnStartQuiz.addEventListener('click', async () => {
+    btnStartQuiz?.addEventListener('click', async () => {
       this.liveQuizTopic = topicSelect ? topicSelect.value : 'Matematika';
       const questions = await this.network.fetchQuizzesByTopic(this.liveQuizTopic);
       if (!questions.length) {
@@ -140,7 +157,7 @@ export class HudUI {
       this.showBanner(`⚡ Kuis Live (${this.liveQuizTopic}) Soal 1 dimulai!`);
     });
 
-    btnNextQuiz.addEventListener('click', () => {
+    btnNextQuiz?.addEventListener('click', () => {
       if (this.liveQuizIndex + 1 >= this.liveQuizTotal) {
         this.showBanner('ℹ️ Ini sudah soal terakhir. Tekan "Akhiri" untuk menampilkan Podium.');
         return;
@@ -161,7 +178,7 @@ export class HudUI {
       this.showBanner(`⏭️ Guru melanjutkan ke Soal ${currentNum}!`);
     });
 
-    btnEndQuiz.addEventListener('click', () => {
+    btnEndQuiz?.addEventListener('click', () => {
       this.liveQuizActive = false;
       this.liveQuizIndex = 0;
 
@@ -187,7 +204,7 @@ export class HudUI {
       this.showBanner('🏁 Kuis Serentak selesai! Podium juara ditampilkan.');
     });
 
-    document.getElementById('btn-broadcast').addEventListener('click', () => {
+    document.getElementById('btn-broadcast')?.addEventListener('click', () => {
       const input = document.getElementById('broadcast-input');
       const text = input.value.trim();
       if (!text) return;
@@ -196,12 +213,12 @@ export class HudUI {
       input.value = '';
     });
 
-    document.getElementById('btn-export-csv').addEventListener('click', () => this._exportCSV());
+    document.getElementById('btn-export-csv')?.addEventListener('click', () => this._exportCSV());
   }
 
   updateOnlineUsers(users) {
     this.onlineUsers = users;
-    document.getElementById('online-box').textContent = `👥 Online: ${users.length}`;
+    document.getElementById('online-box').textContent = `👥 ${users.length}`;
 
     const students = users
       .filter((u) => u.role === 'student')
