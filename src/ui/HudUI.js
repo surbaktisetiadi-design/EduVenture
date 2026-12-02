@@ -25,6 +25,7 @@ export class HudUI {
     document.getElementById('room-box').textContent = `🏫 ${roomCode.toUpperCase()}`;
     if (userMeta.role === 'teacher') {
       this.teacherPanel.classList.remove('hidden');
+      document.getElementById('btn-toggle-teacher-panel')?.classList.remove('hidden');
       this.populatePillarBroadcastSelect(gameConfig.buildings.knowledgeHall.defaultPillars);
     }
   }
@@ -50,11 +51,21 @@ export class HudUI {
     }
   }
 
- // Mencegah klik/sentuhan pada elemen HUD tembus ke kontrol kamera 3D
-    document.querySelectorAll('.hud-interactive-btn, .social-btn, .mission-widget').forEach((el) => {
+  _bindEvents() {
+    // Mencegah klik/sentuhan pada elemen HUD & Panel Guru tembus ke kontrol kamera 3D
+    document.querySelectorAll('.hud-interactive-btn, .social-btn, .mission-widget, .teacher-panel').forEach((el) => {
       el.addEventListener('mousedown', (e) => e.stopPropagation());
       el.addEventListener('pointerdown', (e) => e.stopPropagation());
       el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
+    });
+
+    document.getElementById('btn-toggle-teacher-panel')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.teacherPanel?.classList.toggle('hidden');
+    });
+    document.getElementById('btn-close-teacher-panel')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      this.teacherPanel?.classList.add('hidden');
     });
 
     const missionWidget = document.getElementById('mission-widget');

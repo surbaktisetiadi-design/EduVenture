@@ -88,8 +88,15 @@ export class LobbyUI {
       document.getElementById('student-name').value = userMeta.name || '';
       const genderRadio = document.querySelector(`input[name="gender"][value="${userMeta.gender}"]`);
       if (genderRadio) genderRadio.checked = true;
-      if (userMeta.shirtColor) {
-        document.getElementById('shirt-color').value = userMeta.shirtColor;
+      const uniformSelect = document.getElementById('shirt-color');
+      const savedUniform = Array.from(uniformSelect.options).find(
+        (option) => option.value === userMeta.uniform
+      );
+      const legacyUniform = Array.from(uniformSelect.options).find(
+        (option) => option.dataset.shirtColor === userMeta.shirtColor
+      );
+      if (savedUniform || legacyUniform) {
+        uniformSelect.value = (savedUniform || legacyUniform).value;
       }
     } else {
       this._switchTab('teacher');
@@ -189,7 +196,9 @@ export class LobbyUI {
         return this._showError('Masukkan nama panggilanmu dulu ya!');
       }
       const gender = document.querySelector('input[name="gender"]:checked').value;
-      const shirtColor = document.getElementById('shirt-color').value;
+      const uniform = document.getElementById('shirt-color').selectedOptions[0];
+      const shirtColor = uniform.dataset.shirtColor;
+      const pantsColor = uniform.dataset.pantsColor;
 
       const saved = LobbyUI.getSavedSession();
       const restoredScore =
@@ -204,7 +213,9 @@ export class LobbyUI {
         name,
         role: 'student',
         gender,
+        uniform: uniform.value,
         shirtColor,
+        pantsColor,
         score: restoredScore,
       };
 
@@ -230,7 +241,8 @@ export class LobbyUI {
         name: inputName || check.defaultName || 'Pak/Bu Guru',
         role: 'teacher',
         gender: 'male',
-        shirtColor: '#1e293b',
+        shirtColor: '#c2a36b',
+        pantsColor: '#6b4f35',
         score: 0,
       };
 

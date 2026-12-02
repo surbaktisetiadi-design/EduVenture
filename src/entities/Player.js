@@ -29,12 +29,15 @@ export class Player {
 
   _buildBlockyCharacter(app) {
     const isTeacher = this.role === 'teacher';
-    const skinColor = app.skinColor ?? 0xf1c27d;
-    const shirtColor = app.shirtColor ?? (isTeacher ? 0x1e293b : 0x3b82f6);
-    const tieColor = app.tieColor ?? 0xdc2626;
-    const pantsColor = app.pantsColor ?? 0x1e293b;
+    const skinColor = app.skinColor ?? 0xc68642;
+    const shirtColor = app.shirtColor ?? (isTeacher ? 0xc2a36b : 0xf8fafc);
+    const uniformTieColors = { smp: 0x1e3a8a, sma: 0x475569, pramuka: 0x78350f };
+    const tieColor = app.tieColor ?? (
+      isTeacher ? 0x5b4636 : uniformTieColors[app.uniform] ?? 0xb91c1c
+    );
+    const pantsColor = app.pantsColor ?? (isTeacher ? 0x6b4f35 : 0xb91c1c);
     const hairColor = app.hairColor ?? 0x1f2937;
-    const hasTie = app.hasTie ?? isTeacher;
+    const hasTie = app.hasTie ?? (!isTeacher && app.uniform !== 'pramuka');
     const hasGlasses = app.hasGlasses ?? isTeacher;
     const charScale = app.scale ?? (isTeacher ? 1.0 : 0.92);
 
@@ -43,6 +46,11 @@ export class Player {
     const tieMat = new THREE.MeshStandardMaterial({ color: tieColor, roughness: 0.4 });
     const pantsMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.7 });
     const hairMat = new THREE.MeshStandardMaterial({ color: hairColor, roughness: 0.8 });
+    const shoeMat = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.82 });
+    const detailMat = new THREE.MeshStandardMaterial({
+      color: isTeacher ? 0x8b6a3e : 0xb91c1c,
+      roughness: 0.65,
+    });
     const glassesMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.5, roughness: 0.2 });
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
 
@@ -57,14 +65,20 @@ export class Player {
     const leftLeg = new THREE.Mesh(legGeo, pantsMat);
     leftLeg.position.y = -0.475;
     leftLeg.castShadow = true;
-    this.leftLegPivot.add(leftLeg);
+    const leftShoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.42), shoeMat);
+    leftShoe.position.set(0, -0.87, 0.07);
+    leftShoe.castShadow = true;
+    this.leftLegPivot.add(leftLeg, leftShoe);
 
     this.rightLegPivot = new THREE.Group();
     this.rightLegPivot.position.set(0.18, 0.95, 0);
     const rightLeg = new THREE.Mesh(legGeo, pantsMat);
     rightLeg.position.y = -0.475;
     rightLeg.castShadow = true;
-    this.rightLegPivot.add(rightLeg);
+    const rightShoe = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.42), shoeMat);
+    rightShoe.position.set(0, -0.87, 0.07);
+    rightShoe.castShadow = true;
+    this.rightLegPivot.add(rightLeg, rightShoe);
 
     this.bodyRoot.add(this.leftLegPivot, this.rightLegPivot);
 
@@ -88,20 +102,75 @@ export class Player {
       this.bodyRoot.add(tie);
     }
 
-    const armGeo = new THREE.BoxGeometry(0.22, 0.85, 0.22);
+    const collarGeo = new THREE.BoxGeometry(0.2, 0.1, 0.07);
+    const collarLeft = new THREE.Mesh(collarGeo, shirtMat);
+    collarLeft.position.set(-0.09, 1.84, 0.2);
+    collarLeft.rotation.z = -0.35;
+    const collarRight = new THREE.Mesh(collarGeo, shirtMat);
+    collarRight.position.set(0.09, 1.84, 0.2);
+    collarRight.rotation.z = 0.35;
+    this.bodyRoot.add(collarLeft, collarRight);
+
+    for (const x of [-0.22, 0.22]) {
+      const pocket = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.2, 0.035), shirtMat);
+      pocket.position.set(x, 1.53, 0.207);
+      this.bodyRoot.add(pocket);
+    }
+
+    const buttonMat = new THREE.MeshStandardMaterial({ color: 0xe7e5e4, roughness: 0.55 });
+    for (const y of [1.68, 1.52, 1.36, 1.2]) {
+      const button = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 6), buttonMat);
+      button.position.set(0, y, 0.213);
+      this.bodyRoot.add(button);
+    }
+
+    const flagRed = new THREE.Mesh(
+      new THREE.BoxGeometry(0.13, 0.045, 0.025),
+      new THREE.MeshBasicMaterial({ color: 0xce1126 })
+    );
+    const flagWhite = new THREE.Mesh(
+      new THREE.BoxGeometry(0.13, 0.045, 0.025),
+      new THREE.MeshBasicMaterial({ color: 0xffffff })
+    );
+    flagRed.position.set(0.23, 1.73, 0.22);
+    flagWhite.position.set(0.23, 1.685, 0.22);
+    this.bodyRoot.add(flagRed, flagWhite);
+
+    if (isTeacher) {
+      for (const x of [-0.38, 0.38]) {
+        const epaulette = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.06, 0.24), shirtMat);
+        epaulette.position.set(x, 1.86, 0);
+        this.bodyRoot.add(epaulette);
+      }
+
+      const nameBadge = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.07, 0.035), detailMat);
+      nameBadge.position.set(-0.22, 1.72, 0.22);
+      this.bodyRoot.add(nameBadge);
+    }
+
+    const sleeveGeo = new THREE.BoxGeometry(0.22, 0.48, 0.22);
+    const forearmGeo = new THREE.BoxGeometry(0.17, 0.36, 0.18);
     this.leftArmPivot = new THREE.Group();
     this.leftArmPivot.position.set(-0.5, 1.82, 0);
-    const leftArm = new THREE.Mesh(armGeo, shirtMat);
-    leftArm.position.y = -0.38;
-    leftArm.castShadow = true;
-    this.leftArmPivot.add(leftArm);
+    const leftSleeve = new THREE.Mesh(sleeveGeo, shirtMat);
+    leftSleeve.position.y = -0.12;
+    leftSleeve.castShadow = true;
+    const leftForearm = new THREE.Mesh(forearmGeo, skinMat);
+    leftForearm.position.y = -0.54;
+    const leftHand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), skinMat);
+    leftHand.position.y = -0.79;
+    this.leftArmPivot.add(leftSleeve, leftForearm, leftHand);
 
     this.rightArmPivot = new THREE.Group();
     this.rightArmPivot.position.set(0.5, 1.82, 0);
-    const rightArm = new THREE.Mesh(armGeo, shirtMat);
-    rightArm.position.y = -0.38;
-    rightArm.castShadow = true;
-    this.rightArmPivot.add(rightArm);
+    const rightSleeve = new THREE.Mesh(sleeveGeo, shirtMat);
+    rightSleeve.position.y = -0.12;
+    rightSleeve.castShadow = true;
+    const rightForearm = new THREE.Mesh(forearmGeo, skinMat);
+    rightForearm.position.y = -0.54;
+    const rightHand = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.18), skinMat);
+    rightHand.position.y = -0.79;
+    this.rightArmPivot.add(rightSleeve, rightForearm, rightHand);
 
     this.bodyRoot.add(this.leftArmPivot, this.rightArmPivot);
 
@@ -113,7 +182,7 @@ export class Player {
     this.headGroup.add(headMesh);
 
     if (!isTeacher && this.gender === 'female_hijab') {
-      const hijabMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.72 });
+      const hijabMat = new THREE.MeshStandardMaterial({ color: pantsColor, roughness: 0.72 });
       // Tudung kepala bagian atas, samping, dan belakang (tidak menutupi wajah depan z = +0.27)
       const hijabHood = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.62, 0.54), hijabMat);
       hijabHood.position.set(0, 0.02, -0.04);

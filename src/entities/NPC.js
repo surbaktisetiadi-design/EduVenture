@@ -3,14 +3,12 @@ import { Player } from './Player.js';
 export class NPC extends Player {
   constructor(cfg) {
     super(cfg.id, cfg.name, cfg.position, {
-      role: 'npc',
+      role: cfg.role ?? 'npc',
       gender: cfg.gender ?? 'male',
       shirtColor: cfg.shirtColor,
       pantsColor: cfg.pantsColor,
       hairColor: cfg.hairColor,
       scale: cfg.scale ?? 0.9,
-      hasTie: cfg.id === 'npc-guide',
-      hasGlasses: cfg.id === 'npc-guide',
     });
 
     const ctx = this.nameCanvas.getContext('2d');

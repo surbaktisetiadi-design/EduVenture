@@ -233,6 +233,7 @@ export const gameConfig = {
     {
       id: 'npc-budi',
       name: 'Budi (Siswa)',
+      role: 'student',
       shirtColor: 0xffffff,
       pantsColor: 0x991b1b,
       hairColor: 0x111827,
@@ -250,8 +251,9 @@ export const gameConfig = {
     {
       id: 'npc-siti',
       name: 'Siti (Siswi)',
-      shirtColor: 0xfef9c3,
-      pantsColor: 0x1e3a8a,
+      role: 'student',
+      shirtColor: 0xffffff,
+      pantsColor: 0x991b1b,
       hairColor: 0x3b2314,
       gender: 'female',
       scale: 0.84,
@@ -268,8 +270,9 @@ export const gameConfig = {
     {
       id: 'npc-guide',
       name: 'Pak Hasan (Pemandu Museum)',
-      shirtColor: 0x0f766e,
-      pantsColor: 0x1e293b,
+      role: 'teacher',
+      shirtColor: 0xc2a36b,
+      pantsColor: 0x6b4f35,
       hairColor: 0x334155,
       scale: 0.98,
       position: { x: 24.5, y: 0, z: -15.0 },
