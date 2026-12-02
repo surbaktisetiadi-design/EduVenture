@@ -50,9 +50,9 @@ export class HudUI {
     }
   }
 
-  _bindEvents() {
-    // Mencegah klik/sentuhan pada elemen HUD tembus ke kontrol kamera 3D
+ // Mencegah klik/sentuhan pada elemen HUD tembus ke kontrol kamera 3D
     document.querySelectorAll('.hud-interactive-btn, .social-btn, .mission-widget').forEach((el) => {
+      el.addEventListener('mousedown', (e) => e.stopPropagation());
       el.addEventListener('pointerdown', (e) => e.stopPropagation());
       el.addEventListener('touchstart', (e) => e.stopPropagation(), { passive: true });
     });
