@@ -420,7 +420,11 @@ export class Game {
     }
     const presentation = { title, sourceUrl, startedAt: new Date().toISOString() };
     const saved = await this.network.saveActivePresentation(title, sourceUrl);
-    if (!saved) return { message: 'Presentasi gagal disimpan. Periksa migrasi Supabase v6.' };
+    if (!saved) {
+      return {
+        message: 'Presentasi gagal disimpan. Periksa migrasi dan hak akses tabel class_presentations di Supabase.',
+      };
+    }
 
     this.currentPresentation = presentation;
     this.network.sendTeacherCommand('theater_show', { presentation });

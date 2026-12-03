@@ -18,7 +18,7 @@
 10. **Evaluasi Guru**: Riwayat sesi kuis tersimpan dan analisis soal yang paling banyak dijawab salah.
 
 ## Cara Menjalankan
-1. Jalankan versi terbaru `supabase_setup.sql` di **SQL Editor** proyek Supabase Anda. Skrip menambahkan tabel v6 tanpa menghapus skor atau data v5.
+1. Jalankan versi terbaru `supabase_setup.sql` di **SQL Editor** proyek Supabase Anda. Jika pernah menjalankan skrip sebelumnya, jalankan ulang versi terbaru agar hak akses tabel v6 ikut diterapkan. Skrip menambahkan tabel v6 tanpa menghapus skor atau data v5.
 2. Buka `src/config/supabaseConfig.js` lalu isi `SUPABASE_URL` dan `SUPABASE_ANON_KEY`.
 3. Jalankan folder ini menggunakan server lokal (seperti ekstensi **Live Server** di VS Code atau `npx serve .`).
 4. Di panel Guru, gunakan **Bagi 4 Tim** dan kontrol **Presentasi Amfiteater**. Siswa dapat membuka **Chat Kelas** dan **Toko Aksesoris** dari HUD.

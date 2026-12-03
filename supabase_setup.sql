@@ -204,3 +204,11 @@ DROP POLICY IF EXISTS "Public upsert student inventory" ON student_inventory;
 CREATE POLICY "Public upsert student inventory" ON student_inventory FOR INSERT WITH CHECK (true);
 DROP POLICY IF EXISTS "Public update student inventory" ON student_inventory;
 CREATE POLICY "Public update student inventory" ON student_inventory FOR UPDATE USING (true);
+
+-- Hak tabel Postgres diperlukan selain policy RLS agar Supabase REST API dapat mengakses tabel.
+GRANT SELECT, INSERT, UPDATE ON TABLE public.quiz_sessions TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.quiz_session_answers TO anon, authenticated;
+GRANT SELECT, INSERT ON TABLE public.class_chat_messages TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.class_team_assignments TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE, DELETE ON TABLE public.class_presentations TO anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.student_inventory TO anon, authenticated;
