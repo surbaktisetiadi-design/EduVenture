@@ -6,6 +6,9 @@ const PLANETS = [
     name: 'Merkurius',
     radius: 0.13,
     distance: 1.35,
+    orbitalDistanceAu: 0.39,
+    diameterKm: 4879,
+    satellites: 0,
     color: 0xaaa49a,
     speed: 0.9,
     fact: 'Merkurius adalah planet terkecil dan terdekat dari Matahari. Permukaannya berkawah dan hampir tidak memiliki atmosfer tebal untuk menahan panas.',
@@ -14,6 +17,9 @@ const PLANETS = [
     name: 'Venus',
     radius: 0.19,
     distance: 1.95,
+    orbitalDistanceAu: 0.72,
+    diameterKm: 12104,
+    satellites: 0,
     color: 0xe7bd72,
     speed: 0.68,
     fact: 'Venus diselimuti atmosfer karbon dioksida yang sangat tebal. Efek rumah kaca membuat permukaannya menjadi yang terpanas di antara planet-planet.',
@@ -22,6 +28,9 @@ const PLANETS = [
     name: 'Bumi',
     radius: 0.2,
     distance: 2.6,
+    orbitalDistanceAu: 1,
+    diameterKm: 12742,
+    satellites: 1,
     color: 0x2475d0,
     speed: 0.53,
     fact: 'Bumi memiliki air dalam bentuk cair di permukaannya dan sejauh ini diketahui menjadi tempat hidup. Bulan adalah satelit alami Bumi.',
@@ -30,6 +39,9 @@ const PLANETS = [
     name: 'Mars',
     radius: 0.16,
     distance: 3.25,
+    orbitalDistanceAu: 1.52,
+    diameterKm: 6779,
+    satellites: 2,
     color: 0xc6533b,
     speed: 0.42,
     fact: 'Mars tampak merah karena banyak batuannya mengandung oksida besi. Planet ini memiliki gunung berapi Olympus Mons yang sangat besar.',
@@ -38,6 +50,9 @@ const PLANETS = [
     name: 'Jupiter',
     radius: 0.43,
     distance: 4.25,
+    orbitalDistanceAu: 5.2,
+    diameterKm: 139820,
+    satellites: 95,
     color: 0xd8a675,
     speed: 0.25,
     fact: 'Jupiter adalah planet terbesar di Tata Surya. Bintik Merah Besar yang terlihat pada atmosfernya merupakan badai raksasa yang telah berlangsung lama.',
@@ -46,6 +61,9 @@ const PLANETS = [
     name: 'Saturnus',
     radius: 0.37,
     distance: 5.15,
+    orbitalDistanceAu: 9.58,
+    diameterKm: 116460,
+    satellites: 146,
     color: 0xe6cf91,
     speed: 0.19,
     fact: 'Saturnus terkenal dengan sistem cincinnya yang lebar. Cincin tersebut tersusun terutama dari bongkahan es dan batuan yang mengorbit planet.',
@@ -54,6 +72,9 @@ const PLANETS = [
     name: 'Uranus',
     radius: 0.3,
     distance: 5.95,
+    orbitalDistanceAu: 19.2,
+    diameterKm: 50724,
+    satellites: 28,
     color: 0x85d7dc,
     speed: 0.14,
     fact: 'Uranus tampak biru kehijauan karena metana di atmosfernya. Sumbu rotasinya sangat miring, sehingga planet ini seolah berputar sambil berguling.',
@@ -62,6 +83,9 @@ const PLANETS = [
     name: 'Neptunus',
     radius: 0.29,
     distance: 6.55,
+    orbitalDistanceAu: 30.05,
+    diameterKm: 49244,
+    satellites: 16,
     color: 0x3157c8,
     speed: 0.11,
     fact: 'Neptunus adalah planet terjauh dari Matahari. Atmosfernya yang dingin memiliki angin yang sangat kencang.',
@@ -232,6 +256,7 @@ export class SolarSystemObservatoryModel {
     sunGroup.userData.knowledge = {
       title: 'Matahari',
       body: 'Matahari adalah bintang di pusat Tata Surya. Gravitasi Matahari menjaga planet-planet tetap mengorbit, sementara energi dan cahayanya berasal dari fusi hidrogen di bagian inti.',
+      facts: { diameterKm: 1392700, orbitalDistanceAu: 0, satellites: 0 },
     };
     group.add(sunGroup);
     this.clickableObjects.push(sunGroup);
@@ -258,6 +283,11 @@ export class SolarSystemObservatoryModel {
       planetGroup.userData.knowledge = {
         title: planet.name,
         body: planet.fact,
+        facts: {
+          diameterKm: planet.diameterKm,
+          orbitalDistanceAu: planet.orbitalDistanceAu,
+          satellites: planet.satellites,
+        },
       };
       const angle = (this.planets.length / PLANETS.length) * Math.PI * 2;
       planetGroup.position.set(
@@ -383,7 +413,12 @@ export class SolarSystemObservatoryModel {
     for (const hit of hits) {
       let object = hit.object;
       while (object) {
-        if (object.userData.knowledge) return object.userData.knowledge;
+        if (object.userData.knowledge) {
+          return {
+            ...object.userData.knowledge,
+            position: object.getWorldPosition(new THREE.Vector3()),
+          };
+        }
         object = object.parent;
       }
     }

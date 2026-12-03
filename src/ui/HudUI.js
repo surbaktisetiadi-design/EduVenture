@@ -12,6 +12,7 @@ export class HudUI {
     this.liveQuizTopic = 'Matematika';
     this.liveQuizIndex = 0;
     this.liveQuizTotal = 3;
+    this.currentQuizSessionId = null;
 
     this.uiLayer = document.getElementById('ui-layer');
     this.teacherPanel = document.getElementById('teacher-panel');
@@ -144,6 +145,47 @@ export class HudUI {
       this.handlers.onOpenQuizEditor();
     });
 
+    document.getElementById('btn-show-quiz-analytics')?.addEventListener('click', () => {
+      this.handlers.onOpenQuizAnalytics(this.currentQuizSessionId);
+    });
+
+    document.getElementById('btn-assign-teams')?.addEventListener('click', async () => {
+      const students = this.onlineUsers
+        .filter((user) => user.role === 'student')
+        .sort((a, b) => a.id.localeCompare(b.id));
+      if (!students.length) {
+        this.showBanner('Belum ada siswa yang bisa dimasukkan ke tim.');
+        return;
+      }
+
+      const teams = ['red', 'blue', 'green', 'yellow'];
+      const assignments = Object.fromEntries(
+        students.map((student, index) => [student.id, teams[index % teams.length]])
+      );
+      const saved = await this.network.saveTeamAssignments(assignments, students);
+      if (!saved) {
+        this.showBanner('Gagal menyimpan pembagian tim. Periksa tabel class_team_assignments.');
+        return;
+      }
+      this.teamScores = { red: 0, blue: 0, green: 0, yellow: 0 };
+      this.updateTeamScores(this.teamScores);
+      await this.handlers.onAssignTeams(assignments);
+      this.network.sendTeacherCommand('assign_teams', { assignments });
+      this.showBanner('🧩 Siswa telah dibagi merata ke dalam 4 tim!');
+    });
+
+    document.getElementById('btn-present-media')?.addEventListener('click', async () => {
+      const title = document.getElementById('theater-title-input').value.trim();
+      const url = document.getElementById('theater-url-input').value.trim();
+      const result = await this.handlers.onPresentMedia(title, url);
+      document.getElementById('theater-status').textContent = result.message;
+    });
+
+    document.getElementById('btn-stop-presentation')?.addEventListener('click', async () => {
+      const result = await this.handlers.onStopPresentation();
+      document.getElementById('theater-status').textContent = result.message;
+    });
+
     document.getElementById('btn-broadcast-pillar')?.addEventListener('click', () => {
       const select = document.getElementById('broadcast-pillar-select');
       const pillarIndex = Number(select?.value || 0);
@@ -168,11 +210,17 @@ export class HudUI {
       this.liveQuizActive = true;
       this.liveQuizIndex = 0;
       this.liveQuizTotal = questions.length;
+      this.currentQuizSessionId = await this.network.createQuizSession(this.liveQuizTopic);
+      if (!this.currentQuizSessionId) {
+        this.showBanner('Sesi kuis berjalan, tetapi riwayat tidak tersimpan. Periksa migrasi Supabase v6.');
+      }
+      this.handlers.onLiveQuizStarted?.(this.currentQuizSessionId);
 
       this.network.sendTeacherCommand('start_live_quiz', {
         topic: this.liveQuizTopic,
         questionIndex: 0,
         totalQuestions: this.liveQuizTotal,
+        sessionId: this.currentQuizSessionId,
       });
 
       btnStartQuiz.classList.add('hidden');
@@ -196,6 +244,7 @@ export class HudUI {
         topic: this.liveQuizTopic,
         questionIndex: this.liveQuizIndex,
         totalQuestions: this.liveQuizTotal,
+        sessionId: this.currentQuizSessionId,
       });
 
       const currentNum = this.liveQuizIndex + 1;
@@ -206,15 +255,27 @@ export class HudUI {
       this.showBanner(`⏭️ Guru melanjutkan ke Soal ${currentNum}!`);
     });
 
-    btnEndQuiz?.addEventListener('click', () => {
+    btnEndQuiz?.addEventListener('click', async () => {
       this.liveQuizActive = false;
       this.liveQuizIndex = 0;
 
-      const topStudents = this.onlineUsers
-        .filter((u) => u.role === 'student')
-        .sort((a, b) => (b.score || 0) - (a.score || 0))
-        .slice(0, 3)
-        .map((s) => ({ name: s.name, score: s.score || 0 }));
+      const sessionAnalytics = this.currentQuizSessionId
+        ? await this.network.fetchQuizAnalytics(this.currentQuizSessionId)
+        : null;
+      const topStudents = sessionAnalytics
+        ? sessionAnalytics.students.slice(0, 3)
+        : this.currentQuizSessionId
+          ? []
+          : this.onlineUsers
+              .filter((u) => u.role === 'student')
+              .sort((a, b) => (b.score || 0) - (a.score || 0))
+              .slice(0, 3)
+              .map((s) => ({ id: s.id, name: s.name, score: s.score || 0 }));
+
+      const sessionSaved = await this.network.finishQuizSession(this.currentQuizSessionId);
+      if (this.currentQuizSessionId && !sessionSaved) {
+        this.showBanner('Kuis berakhir, tetapi status sesi gagal disimpan ke riwayat.');
+      }
 
       this.network.sendTeacherCommand('end_live_quiz', {
         topic: this.liveQuizTopic,
@@ -228,8 +289,12 @@ export class HudUI {
       if (topicSelect) topicSelect.disabled = false;
       statusLabel.classList.add('hidden');
 
-      this.handlers.onShowPodium(topStudents);
-      this.showBanner('🏁 Kuis Serentak selesai! Podium juara ditampilkan.');
+      if (topStudents.length) {
+        this.handlers.onShowPodium(topStudents);
+        this.showBanner('🏁 Kuis Serentak selesai! Podium berdasarkan skor sesi ditampilkan.');
+      } else {
+        this.showBanner('Kuis berakhir, tetapi tidak ada skor sesi yang dapat ditampilkan.');
+      }
     });
 
     document.getElementById('btn-broadcast')?.addEventListener('click', () => {
@@ -241,7 +306,50 @@ export class HudUI {
       input.value = '';
     });
 
+    document.getElementById('close-quiz-analytics')?.addEventListener('click', () => {
+      document.getElementById('quiz-analytics-modal')?.classList.add('hidden');
+    });
+
     document.getElementById('btn-export-csv')?.addEventListener('click', () => this._exportCSV());
+  }
+
+  updateTeamScores(scores) {
+    this.teamScores = scores;
+    const labels = {
+      red: '🔴 Merah',
+      blue: '🔵 Biru',
+      green: '🟢 Hijau',
+      yellow: '🟡 Kuning',
+    };
+    for (const boardId of ['team-score-board', 'team-score-strip']) {
+      const board = document.getElementById(boardId);
+      if (!board) continue;
+      board.replaceChildren();
+      Object.entries(labels).forEach(([teamId, label]) => {
+        const item = document.createElement('span');
+        item.textContent = `${label}: ${scores[teamId] || 0}`;
+        board.append(item);
+      });
+    }
+  }
+
+  updateLocalTeam(teamId) {
+    const badge = document.getElementById('team-box');
+    if (!badge) return;
+    if (!teamId) {
+      badge.classList.add('hidden');
+      document.getElementById('team-score-strip')?.classList.add('hidden');
+      return;
+    }
+    const teams = {
+      red: '🔴 Tim Merah',
+      blue: '🔵 Tim Biru',
+      green: '🟢 Tim Hijau',
+      yellow: '🟡 Tim Kuning',
+    };
+    badge.textContent = teams[teamId] || '';
+    badge.classList.remove('hidden');
+    document.getElementById('team-score-strip')?.classList.remove('hidden');
   }
 
   updateOnlineUsers(users) {
@@ -252,9 +360,22 @@ export class HudUI {
       .filter((u) => u.role === 'student')
       .sort((a, b) => (b.score || 0) - (a.score || 0));
 
-    this.leaderboardList.innerHTML = students.length
-      ? students.map((s, idx) => `<li><span>${idx + 1}. ${s.name}</span><b>⭐ ${s.score || 0}</b></li>`).join('')
-      : '<li>Belum ada siswa masuk</li>';
+    this.leaderboardList.replaceChildren();
+    if (!students.length) {
+      const item = document.createElement('li');
+      item.textContent = 'Belum ada siswa masuk';
+      this.leaderboardList.append(item);
+      return;
+    }
+    students.forEach((student, index) => {
+      const item = document.createElement('li');
+      const name = document.createElement('span');
+      name.textContent = `${index + 1}. ${student.name}`;
+      const score = document.createElement('b');
+      score.textContent = `⭐ ${student.score || 0}`;
+      item.append(name, score);
+      this.leaderboardList.append(item);
+    });
   }
 
   showBanner(text) {

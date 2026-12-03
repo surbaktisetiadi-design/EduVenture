@@ -8,6 +8,8 @@ import { KnowledgeHallModel } from './models/KnowledgeHallModel.js';
 import { SolarSystemObservatoryModel } from './models/SolarSystemObservatoryModel.js';
 import { ParkPropsBuilder } from './models/GazeboModel.js';
 import { NPC } from '../entities/NPC.js';
+import { TheaterScreen } from '../world/TheaterScreen.js';
+import { SortingGame } from '../minigames/SortingGame.js';
 
 export class SceneFactory {
   constructor(scene) {
@@ -20,6 +22,8 @@ export class SceneFactory {
     this.npcs = [];
     this.orbs = [];
     this.observatoryModel = null;
+    this.theaterScreen = null;
+    this.sortingGame = null;
     this.museumModel = null;
     this.knowledgeHallModel = null;
     this.parkPropsBuilder = null;
@@ -38,6 +42,7 @@ export class SceneFactory {
     this._buildBuildings();
     this._buildParkProps();
     this._buildObservatory();
+    this._buildLearningZones();
     this._buildNPCs();
     this._buildKnowledgeOrbs();
     this.ambientLife = new AmbientLife(this.scene);
@@ -487,6 +492,19 @@ export class SceneFactory {
     this.walkableFloors.push(...res.walkableFloors);
     this.interactionZones.push(res.interactionZone);
     this.cameraObstacles.push(...res.cameraObstacles);
+  }
+
+  _buildLearningZones() {
+    const theaterPosition = gameConfig.buildings.amphitheater.position;
+    this.theaterScreen = new TheaterScreen(theaterPosition);
+    const theater = this.theaterScreen.build();
+    this.scene.add(theater.mesh);
+    this.interactionZones.push(theater.interactionZone);
+
+    this.sortingGame = new SortingGame(gameConfig.buildings.sortingStation.position);
+    const sorting = this.sortingGame.build();
+    this.scene.add(sorting.mesh);
+    this.interactionZones.push(sorting.interactionZone);
   }
 
   _buildNPCs() {

@@ -15,7 +15,9 @@ import { CameraController } from '../controllers/CameraController.js';
 import { NetworkManager } from '../network/NetworkManager.js';
 import { LobbyUI } from '../ui/LobbyUI.js';
 import { HudUI } from '../ui/HudUI.js';
+import { ShopAndChatUI } from '../ui/ShopAndChatUI.js';
 import { SoundEffects } from '../audio/SoundEffects.js';
+import { AmbientAudio } from '../audio/AmbientAudio.js';
 
 export class Game {
   constructor(canvas) {
@@ -43,9 +45,18 @@ export class Game {
 
     this.network = new NetworkManager();
     this.sound = new SoundEffects();
+    this.ambientAudio = new AmbientAudio(this.sound);
     this.lastNetworkSync = 0;
     this.visitedPillars = new Set();
     this.liveQuizCache = {};
+    this.currentQuizSessionId = null;
+    this.currentPresentation = null;
+    this.ownedAccessories = [];
+    this.equippedAccessory = null;
+    this.championUnlocked = false;
+    this.teamScores = { red: 0, blue: 0, green: 0, yellow: 0 };
+    this.seenQuizAnswers = new Set();
+    this.currentTimeOfDay = 'day';
 
     // Status Misi Eksplorasi
     this.missions = {
@@ -63,7 +74,24 @@ export class Game {
       onOpenPillarEditor: () => this._openPillarEditor(),
       onOpenQuizEditor: () => this._openQuizEditor(),
       onShowPodium: (topStudents) => this._showPodiumModal(topStudents),
+      onAssignTeams: (assignments) => this._handleTeamAssignments(assignments),
+      onOpenQuizAnalytics: (sessionId) => this._openQuizAnalytics(sessionId),
+      onPresentMedia: (title, url) => this._presentMedia(title, url),
+      onStopPresentation: () => this._stopPresentation(),
+      onLiveQuizStarted: (sessionId) => {
+        this.currentQuizSessionId = sessionId;
+        this.seenQuizAnswers.clear();
+        this.teamScores = { red: 0, blue: 0, green: 0, yellow: 0 };
+        this.hud.updateTeamScores(this.teamScores);
+      },
     }, this.sound);
+
+    this.shopAndChat = new ShopAndChatUI(this.network, {
+      onOpenShop: () => this._openAccessoryShop(),
+      onAccessoryAction: (accessory, owned, equipped) =>
+        this._handleAccessoryAction(accessory, owned, equipped),
+      getShopState: () => this._getShopState(),
+    });
 
     this.lobby = new LobbyUI(this.network, (roomCode, userMeta) => {
       this._startMultiplayerSession(roomCode, userMeta);
@@ -97,6 +125,7 @@ export class Game {
 
     timeSelect.addEventListener('change', () => {
       const mode = timeSelect.value;
+      this.currentTimeOfDay = mode;
       this.sceneFactory.setTimeOfDay(mode);
       if (this.localPlayer?.role === 'teacher') {
         this.network.sendTeacherCommand('change_time', { mode });
@@ -139,12 +168,22 @@ export class Game {
 
     if (!m.rewardClaimed && tasks.every((t) => t.done)) {
       m.rewardClaimed = true;
+      this.sound.play('mission');
       this._addScore(150);
       this.hud.showBanner('🏆 Selamat! Seluruh Misi Eksplorasi selesai (+150 Poin Bonus)!');
     }
   }
 
   async _startMultiplayerSession(roomCode, userMeta) {
+    this.network.roomCode = roomCode.toUpperCase();
+    if (userMeta.role === 'student') {
+      const inventory = await this.network.fetchStudentInventory(userMeta.name);
+      this.ownedAccessories = inventory.owned;
+      this.equippedAccessory = inventory.equipped;
+      userMeta.accessory = inventory.equipped;
+      userMeta.teamId = await this.network.fetchTeamAssignment(userMeta.name);
+    }
+
     const spawnOffset = {
       x: gameConfig.player.spawnPosition.x + (Math.random() - 0.5) * 4,
       y: gameConfig.player.spawnPosition.y,
@@ -189,7 +228,20 @@ export class Game {
         if (target) target.showSpeechBubble(payload.text);
       },
       onTeacherCommand: (payload) => this._handleTeacherCommand(payload),
+      onClassChat: (payload) => this.shopAndChat.addChatMessage(payload),
+      onQuizAnswer: (payload) => this._handleQuizAnswer(payload),
     });
+
+    this.shopAndChat.loadChatMessages(await this.network.fetchRecentClassChat());
+    this.hud.updateLocalTeam(userMeta.teamId);
+    const activePresentation = await this.network.fetchActivePresentation();
+    if (activePresentation) {
+      this._openTheaterPresentation({
+        title: activePresentation.title,
+        sourceUrl: activePresentation.source_url,
+        startedAt: activePresentation.started_at,
+      });
+    }
 
     if (this.score > 0) {
       await this.network.updateScore(this.score);
@@ -210,6 +262,7 @@ export class Game {
         this.playerManager.addPlayer(remote, false);
       } else {
         existing.updateNameTag(user.score || 0);
+        existing.equipAccessory(user.accessory || null);
       }
     }
 
@@ -217,6 +270,247 @@ export class Game {
       if (id !== this.network.localId && !activeIds.has(id)) {
         this.playerManager.removePlayer(id);
       }
+    }
+  }
+
+  async _handleTeamAssignments(assignments) {
+    const teamId = assignments?.[this.network.localId] || null;
+    await this.network.updatePlayerMeta({ teamId });
+    this.teamScores = { red: 0, blue: 0, green: 0, yellow: 0 };
+    this.hud.updateTeamScores(this.teamScores);
+    this.hud.updateLocalTeam(teamId);
+  }
+
+  _getShopState() {
+    return {
+      score: this.score,
+      owned: this.ownedAccessories,
+      equipped: this.equippedAccessory,
+      observatoryUnlocked: this.missions.visitedObservatory,
+      championUnlocked: this.championUnlocked,
+    };
+  }
+
+  _openAccessoryShop() {
+    if (this.localPlayer?.role !== 'student') {
+      this.hud.showBanner('Toko Aksesoris tersedia untuk akun siswa.');
+      return;
+    }
+    this.shopAndChat.setShopState(this._getShopState());
+  }
+
+  async _handleAccessoryAction(accessory, owned, equipped) {
+    if (this.localPlayer?.role !== 'student') {
+      return { message: 'Hanya siswa yang dapat menggunakan toko.' };
+    }
+    const unlocked = owned ||
+      accessory.id === 'graduation_cap' ||
+      (accessory.id === 'astronaut_helmet' && this.missions.visitedObservatory) ||
+      (accessory.id === 'champion_crown' && this.championUnlocked);
+    if (!unlocked) return { message: 'Selesaikan misi yang tertera untuk membuka aksesoris ini.' };
+
+    let nextOwned = [...this.ownedAccessories];
+    let nextEquipped;
+    if (equipped) {
+      nextEquipped = null;
+    } else if (owned) {
+      nextEquipped = accessory.id;
+    } else {
+      if (this.score < accessory.price) return { message: 'Poinmu belum cukup untuk menukar aksesoris ini.' };
+      nextOwned.push(accessory.id);
+      nextEquipped = accessory.id;
+    }
+
+    const saved = await this.network.saveStudentInventory(
+      this.localPlayer.name,
+      nextOwned,
+      nextEquipped
+    );
+    if (!saved) return { message: 'Aksesoris gagal disimpan. Coba lagi setelah memeriksa koneksi.' };
+
+    this.ownedAccessories = nextOwned;
+    this.equippedAccessory = nextEquipped;
+    this.localPlayer.equipAccessory(nextEquipped);
+    await this.network.updatePlayerMeta({ accessory: nextEquipped });
+    if (!owned && !equipped) await this._addScore(-accessory.price);
+    return { message: nextEquipped ? `${accessory.name} dipakai!` : 'Aksesoris dilepas.' };
+  }
+
+  async _openQuizAnalytics(sessionId) {
+    const modal = document.getElementById('quiz-analytics-modal');
+    const title = document.getElementById('quiz-analytics-title');
+    const summary = document.getElementById('quiz-analytics-summary');
+    const list = document.getElementById('quiz-analytics-list');
+    const select = document.getElementById('quiz-session-select');
+    const sessions = await this.network.fetchRecentQuizSessions();
+    select.replaceChildren();
+    summary.replaceChildren();
+    list.replaceChildren();
+    if (!sessions.length) {
+      title.textContent = 'Belum ada riwayat sesi. Pastikan migrasi Supabase v6 sudah dijalankan.';
+      modal.classList.remove('hidden');
+      return;
+    }
+
+    sessions.forEach((session) => {
+      const option = document.createElement('option');
+      option.value = session.id;
+      option.textContent = `${session.topic} • ${new Date(session.started_at).toLocaleString('id-ID')}`;
+      select.append(option);
+    });
+    select.value = sessions.some((session) => session.id === sessionId)
+      ? sessionId
+      : sessions[0].id;
+    modal.classList.remove('hidden');
+    await this._renderQuizAnalytics(select.value);
+  }
+
+  async _renderQuizAnalytics(sessionId) {
+    const modal = document.getElementById('quiz-analytics-modal');
+    const title = document.getElementById('quiz-analytics-title');
+    const summary = document.getElementById('quiz-analytics-summary');
+    const list = document.getElementById('quiz-analytics-list');
+    const analytics = await this.network.fetchQuizAnalytics(sessionId);
+    summary.replaceChildren();
+    list.replaceChildren();
+    if (!analytics?.session) {
+      title.textContent = 'Riwayat sesi tidak dapat dimuat.';
+      return;
+    }
+
+    const session = analytics.session;
+    title.textContent = `${session.topic} • ${new Date(session.started_at).toLocaleString('id-ID')}`;
+    const scoreHeading = document.createElement('strong');
+    scoreHeading.textContent = 'Skor sesi';
+    const teamScores = document.createElement('p');
+    teamScores.textContent = `Tim — Merah: ${analytics.teamScores.red}, Biru: ${analytics.teamScores.blue}, Hijau: ${analytics.teamScores.green}, Kuning: ${analytics.teamScores.yellow}`;
+    summary.append(scoreHeading, teamScores);
+    if (analytics.students.length) {
+      const studentScores = document.createElement('p');
+      studentScores.textContent = analytics.students
+        .map((student) => `${student.name}: ${student.score} poin`)
+        .join(' • ');
+      summary.append(studentScores);
+    }
+    if (!analytics.questions.length) {
+      list.textContent = 'Belum ada jawaban siswa yang tercatat.';
+    } else {
+      analytics.questions.forEach((question) => {
+        const row = document.createElement('article');
+        row.className = 'quiz-analytics-item';
+        const prompt = document.createElement('strong');
+        prompt.textContent = `Soal ${question.questionIndex + 1}: ${question.questionText}`;
+        const totals = document.createElement('p');
+        totals.textContent = `${question.incorrect} dari ${question.total} jawaban salah`;
+        row.append(prompt, totals);
+        list.append(row);
+      });
+    }
+    modal.classList.remove('hidden');
+  }
+
+  async _presentMedia(titleInput, urlInput) {
+    if (this.localPlayer?.role !== 'teacher') {
+      return { message: 'Hanya guru yang dapat memulai presentasi.' };
+    }
+    const title = titleInput.slice(0, 80) || 'Materi Pembelajaran';
+    const sourceUrl = this._normalizePresentationUrl(urlInput);
+    if (!sourceUrl) {
+      return { message: 'Masukkan URL YouTube atau Google Slides yang valid (HTTPS).' };
+    }
+    const presentation = { title, sourceUrl, startedAt: new Date().toISOString() };
+    const saved = await this.network.saveActivePresentation(title, sourceUrl);
+    if (!saved) return { message: 'Presentasi gagal disimpan. Periksa migrasi Supabase v6.' };
+
+    this.currentPresentation = presentation;
+    this.network.sendTeacherCommand('theater_show', { presentation });
+    this._openTheaterPresentation(presentation);
+    return { message: 'Presentasi sedang ditayangkan ke seluruh kelas.' };
+  }
+
+  async _stopPresentation() {
+    if (this.localPlayer?.role !== 'teacher') {
+      return { message: 'Hanya guru yang dapat menghentikan presentasi.' };
+    }
+    const cleared = await this.network.clearActivePresentation();
+    if (!cleared) return { message: 'Presentasi gagal dihentikan di Supabase.' };
+    this.currentPresentation = null;
+    this.network.sendTeacherCommand('theater_stop');
+    this._closeTheaterPresentation();
+    return { message: 'Presentasi dihentikan.' };
+  }
+
+  _normalizePresentationUrl(input) {
+    try {
+      const url = new URL(input);
+      if (url.protocol !== 'https:') return null;
+      const host = url.hostname.toLowerCase();
+      if (host === 'youtu.be') {
+        const videoId = url.pathname.slice(1).split('/')[0];
+        return /^[\w-]{11}$/.test(videoId)
+          ? `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1`
+          : null;
+      }
+      if (host === 'youtube.com' || host === 'www.youtube.com' || host === 'm.youtube.com') {
+        const videoId =
+          url.searchParams.get('v') ||
+          url.pathname.match(/^\/embed\/([\w-]{11})$/)?.[1];
+        return videoId && /^[\w-]{11}$/.test(videoId)
+          ? `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1`
+          : null;
+      }
+      if (host === 'www.youtube-nocookie.com' && /^\/embed\/[\w-]{11}$/.test(url.pathname)) {
+        url.searchParams.set('autoplay', '1');
+        return url.href;
+      }
+      if (host === 'docs.google.com' && /^\/presentation\/d\/[\w-]+(?:\/(?:embed|edit|present|pub))?\/?$/.test(url.pathname)) {
+        const presentationId = url.pathname.match(/^\/presentation\/d\/([\w-]+)/)?.[1];
+        return presentationId ? `https://docs.google.com/presentation/d/${presentationId}/embed` : null;
+      }
+      return null;
+    } catch (error) {
+      if (error instanceof TypeError) return null;
+      throw error;
+    }
+  }
+
+  _openTheaterPresentation(presentation) {
+    if (!presentation?.sourceUrl) return;
+    const normalizedUrl = this._normalizePresentationUrl(presentation.sourceUrl);
+    if (!normalizedUrl) {
+      this.hud.showBanner('⚠️ URL presentasi tidak valid; hanya YouTube dan Google Slides HTTPS yang didukung.');
+      return;
+    }
+    const synchronizedUrl = new URL(normalizedUrl);
+    if (synchronizedUrl.hostname === 'www.youtube-nocookie.com') {
+      const startTime = new Date(presentation.startedAt || presentation.started_at || Date.now()).getTime();
+      const elapsedSeconds = Math.max(0, Math.floor((Date.now() - startTime) / 1000));
+      synchronizedUrl.searchParams.set('start', String(elapsedSeconds));
+    }
+    this.currentPresentation = { ...presentation, sourceUrl: synchronizedUrl.href };
+    this.sceneFactory.theaterScreen?.setPresentation(presentation.title);
+    document.getElementById('theater-modal-title').textContent = `📽️ ${presentation.title}`;
+    document.getElementById('theater-modal-status').textContent =
+      `Dimulai ${new Date(presentation.startedAt || presentation.started_at || Date.now()).toLocaleTimeString('id-ID')}`;
+    document.getElementById('theater-iframe').src = synchronizedUrl.href;
+    document.getElementById('theater-modal').classList.remove('hidden');
+  }
+
+  _closeTheaterPresentation() {
+    document.getElementById('theater-modal').classList.add('hidden');
+    document.getElementById('theater-iframe').src = 'about:blank';
+    this.sceneFactory.theaterScreen?.setPresentation(
+      'Layar Presentasi EduVenture',
+      'Guru dapat menayangkan materi di sini'
+    );
+  }
+
+  _handleQuizAnswer(payload) {
+    if (!payload?.answerId || this.seenQuizAnswers.has(payload.answerId)) return;
+    this.seenQuizAnswers.add(payload.answerId);
+    if (payload.correct && payload.teamId && Object.hasOwn(this.teamScores, payload.teamId)) {
+      this.teamScores[payload.teamId] += payload.points || 100;
+      this.hud.updateTeamScores(this.teamScores);
     }
   }
 
@@ -239,10 +533,20 @@ export class Game {
   }
 
   async _handleTeacherCommand(payload) {
-    if (payload.cmdType === 'broadcast_msg') {
+    if (payload.cmdType === 'assign_teams') {
+      await this._handleTeamAssignments(payload.assignments || {});
+      this.hud.showBanner('🧩 Pembagian Tim Kuis Live telah diperbarui!');
+    } else if (payload.cmdType === 'theater_show') {
+      this.currentPresentation = payload.presentation;
+      this._openTheaterPresentation(payload.presentation);
+    } else if (payload.cmdType === 'theater_stop') {
+      this.currentPresentation = null;
+      this._closeTheaterPresentation();
+    } else if (payload.cmdType === 'broadcast_msg') {
       this.hud.showBanner(`📢 Guru: ${payload.text}`);
     } else if (payload.cmdType === 'change_time') {
       const mode = payload.mode || 'day';
+      this.currentTimeOfDay = mode;
       this.sceneFactory.setTimeOfDay(mode);
       const timeSelect = document.getElementById('time-of-day-select');
       if (timeSelect) timeSelect.value = mode;
@@ -262,19 +566,26 @@ export class Game {
     } else if (payload.cmdType === 'start_live_quiz') {
       const topic = payload.topic || 'Matematika';
       const idx = payload.questionIndex ?? 0;
+      this.currentQuizSessionId = payload.sessionId || null;
+      this.seenQuizAnswers.clear();
+      this.teamScores = { red: 0, blue: 0, green: 0, yellow: 0 };
+      this.hud.updateTeamScores(this.teamScores);
       this.liveQuizCache = {};
       this.hud.showBanner(`⚡ Kuis Live (${topic}) dimulai oleh Guru!`);
-      await this._openLiveQuizQuestion(topic, idx);
+      await this._openLiveQuizQuestion(topic, idx, payload.sessionId);
     } else if (payload.cmdType === 'next_live_quiz') {
       const topic = payload.topic || 'Matematika';
       const idx = payload.questionIndex ?? 0;
       this.hud.showBanner(`⏭️ Guru melanjutkan ke Soal ${idx + 1}!`);
-      await this._openLiveQuizQuestion(topic, idx);
+      await this._openLiveQuizQuestion(topic, idx, payload.sessionId);
     } else if (payload.cmdType === 'end_live_quiz') {
       document.getElementById('quiz-modal')?.classList.add('hidden');
       document.getElementById('quiz-wait-notice')?.classList.add('hidden');
+      if (this.localPlayer?.role === 'teacher') {
+        await this.network.finishQuizSession(this.currentQuizSessionId);
+      }
       this.hud.showBanner('🏁 Kuis Serentak telah diakhiri oleh Guru!');
-      if (payload.topStudents) {
+      if (payload.topStudents?.length) {
         this._showPodiumModal(payload.topStudents);
       }
     } else if (payload.cmdType === 'pillars_updated' && payload.pillars) {
@@ -292,6 +603,7 @@ export class Game {
   }
 
   _showPodiumModal(topStudents) {
+    this.sound.play('podium');
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
@@ -302,29 +614,55 @@ export class Game {
     const first = topStudents[0] || { name: '-', score: 0 };
     const second = topStudents[1] || { name: '-', score: 0 };
     const third = topStudents[2] || { name: '-', score: 0 };
-
-    container.innerHTML = `
-      <div class="podium-step podium-2">
-        <div class="podium-medal">🥈</div>
-        <div class="podium-name">${second.name}</div>
-        <div class="podium-score">⭐ ${second.score}</div>
-        <div class="podium-bar">2</div>
-      </div>
-      <div class="podium-step podium-1">
-        <div class="podium-medal">🥇</div>
-        <div class="podium-name">${first.name}</div>
-        <div class="podium-score">⭐ ${first.score}</div>
-        <div class="podium-bar">1</div>
-      </div>
-      <div class="podium-step podium-3">
-        <div class="podium-medal">🥉</div>
-        <div class="podium-name">${third.name}</div>
-        <div class="podium-score">⭐ ${third.score}</div>
-        <div class="podium-bar">3</div>
-      </div>
-    `;
+    container.replaceChildren();
+    [
+      { student: second, rank: 2, medal: '🥈', className: 'podium-2' },
+      { student: first, rank: 1, medal: '🥇', className: 'podium-1' },
+      { student: third, rank: 3, medal: '🥉', className: 'podium-3' },
+    ].forEach(({ student, rank, medal, className }) => {
+      const step = document.createElement('div');
+      step.className = `podium-step ${className}`;
+      const medalEl = document.createElement('div');
+      medalEl.className = 'podium-medal';
+      medalEl.textContent = medal;
+      const nameEl = document.createElement('div');
+      nameEl.className = 'podium-name';
+      nameEl.textContent = student.name || '-';
+      const scoreEl = document.createElement('div');
+      scoreEl.className = 'podium-score';
+      scoreEl.textContent = `⭐ ${Number(student.score) || 0}`;
+      const rankEl = document.createElement('div');
+      rankEl.className = 'podium-bar';
+      rankEl.textContent = String(rank);
+      step.append(medalEl, nameEl, scoreEl, rankEl);
+      container.append(step);
+    });
 
     modal.classList.remove('hidden');
+    if (first.id === this.network.localId) {
+      void this._awardChampionCrown();
+    }
+  }
+
+  async _awardChampionCrown() {
+    this.championUnlocked = true;
+    if (this.localPlayer?.role === 'student' && !this.ownedAccessories.includes('champion_crown')) {
+      const owned = [...this.ownedAccessories, 'champion_crown'];
+      const saved = await this.network.saveStudentInventory(
+        this.localPlayer.name,
+        owned,
+        'champion_crown'
+      );
+      if (saved) {
+        this.ownedAccessories = owned;
+        this.equippedAccessory = 'champion_crown';
+        this.localPlayer.equipAccessory('champion_crown');
+        await this.network.updatePlayerMeta({ accessory: 'champion_crown' });
+        this.hud.showBanner('👑 Juara kelas! Mahkota Juara gratis telah dipasang.');
+        return;
+      }
+    }
+    this.hud.showBanner('👑 Juara kelas! Mahkota Juara terbuka di Toko Aksesoris.');
   }
 
   async _addScore(points) {
@@ -350,6 +688,7 @@ export class Game {
         this.missions.orbsCollected += 1;
         this._renderMissionWidget();
       });
+      this.ambientAudio.update(dt, this.localPlayer.position, this.currentTimeOfDay);
 
       this._checkInteractions();
       this._renderMinimap();
@@ -407,6 +746,8 @@ export class Game {
       { pos: gameConfig.buildings.observatory.position, color: '#818cf8', r: 4.2 },
       { pos: gameConfig.buildings.gazebo.position, color: '#22c55e', r: 3.2 },
       { pos: gameConfig.buildings.pond.position, color: '#0ea5e9', r: 3.5 },
+      { pos: gameConfig.buildings.amphitheater.position, color: '#f59e0b', r: 3.4 },
+      { pos: gameConfig.buildings.sortingStation.position, color: '#22c55e', r: 3.5 },
     ];
     for (const lm of landmarks) {
       const mx = cx + lm.pos.x * scale;
@@ -488,6 +829,10 @@ export class Game {
             promptText = `Tekan [E] atau Ketuk untuk Membuka Web Mapel: ${zone.subjectName}`;
           } else if (zone.type === 'knowledge') {
             promptText = 'Klik atau ketuk Matahari dan planet untuk membaca pengetahuan';
+          } else if (zone.type === 'sorting') {
+            promptText = 'Tekan [E], lalu klik sampah dan tempat sampah untuk memilahnya';
+          } else if (zone.type === 'theater') {
+            promptText = 'Tekan [E] untuk membuka presentasi kelas';
           }
           found = { ...zone, prompt: promptText };
           break;
@@ -496,6 +841,9 @@ export class Game {
     }
 
     this.activeInteraction = found;
+    if (!found || found.type !== 'sorting') {
+      document.getElementById('sorting-hud').classList.add('hidden');
+    }
     if (found) {
       locEl.textContent = `📍 Dekat ${found.label}`;
       promptEl.textContent = found.prompt;
@@ -515,7 +863,7 @@ export class Game {
   }
 
   _handleWorldClick(event) {
-    if (!this.localPlayer || this.activeInteraction?.type !== 'knowledge') return;
+    if (!this.localPlayer) return;
 
     const rect = this.canvas.getBoundingClientRect();
     if (!rect.width || !rect.height) return;
@@ -527,28 +875,76 @@ export class Game {
         -((event.clientY - rect.top) / rect.height) * 2 + 1
       );
     this.interactionRaycaster.setFromCamera(pointer, this.renderer.camera);
+
+    if (this.activeInteraction?.type === 'sorting') {
+      const result = this.sceneFactory.sortingGame?.handleClick(this.interactionRaycaster);
+      if (result) event.preventDefault();
+      this._handleSortingResult(result);
+      return;
+    }
+
+    if (this.activeInteraction?.type !== 'knowledge') return;
     const knowledge = this.sceneFactory.observatoryModel?.pick(this.interactionRaycaster);
     if (!knowledge) return;
 
     event.preventDefault();
     this.sound.play('ui');
-    this._showInfoModal(`🪐 ${knowledge.title}`, knowledge.body);
+    if (knowledge.position) this.cameraController?.focusOn(knowledge.position, 3.2);
+    this._showInfoModal(`🔭 ${knowledge.title}`, knowledge.body, knowledge.facts);
   }
 
-  _showInfoModal(title, body) {
+  _handleSortingResult(result) {
+    const status = document.getElementById('sorting-status');
+    if (!result) return;
+    if (result.type === 'selected') {
+      status.textContent = `${result.name} dipilih. Klik tempat sampah yang tepat.`;
+    } else if (result.type === 'select-first') {
+      status.textContent = 'Klik objek sampah terlebih dahulu.';
+    } else if (result.type === 'incorrect') {
+      this.sound.play('incorrect');
+      status.textContent = `${result.name} bukan untuk tempat sampah itu. Coba lagi.`;
+    } else if (result.type === 'correct') {
+      this.sound.play('correct');
+      this._addScore(20);
+      status.textContent = result.completed
+        ? '🎉 Semua sampah terpilah! Tekan [E] untuk bermain lagi.'
+        : `Benar! ${result.sortedCount}/${result.total} objek telah dipilah. (+20 poin)`;
+      if (result.completed) this.hud.showBanner('♻️ Laboratorium selesai! Semua sampah terpilah dengan benar.');
+    }
+  }
+
+  _showInfoModal(title, body, facts = null) {
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
 
     document.getElementById('info-title').textContent = title;
     document.getElementById('info-body').textContent = body;
+    const factsEl = document.getElementById('planet-facts');
+    factsEl.replaceChildren();
+    if (facts) {
+      factsEl.classList.remove('hidden');
+      [
+        `Diameter: ${Number(facts.diameterKm).toLocaleString('id-ID')} km`,
+        `Jarak rata-rata dari Matahari: ${facts.orbitalDistanceAu} AU`,
+        `Jumlah satelit: ${facts.satellites}`,
+      ].forEach((text) => {
+        const item = document.createElement('p');
+        item.textContent = text;
+        factsEl.append(item);
+      });
+    } else {
+      factsEl.classList.add('hidden');
+    }
     document.getElementById('info-modal').classList.remove('hidden');
   }
 
-  async _openLiveQuizQuestion(topic, questionIndex) {
+  async _openLiveQuizQuestion(topic, questionIndex, sessionId = this.currentQuizSessionId) {
     if (document.pointerLockElement) {
       document.exitPointerLock();
     }
+    this.currentQuizSessionId = sessionId || null;
+    this.currentQuizTopic = topic;
 
     if (!this.liveQuizCache[topic]) {
       this.liveQuizCache[topic] = await this.network.fetchQuizzesByTopic(topic);
@@ -564,6 +960,7 @@ export class Game {
       progressText: `Soal ${safeIndex + 1} dari ${list.length} (Dipandu Guru)`,
       item,
       isLiveControlled: true,
+      questionIndex: safeIndex,
     });
   }
 
@@ -581,10 +978,11 @@ export class Game {
       progressText: 'Latihan Mandiri',
       item,
       isLiveControlled: false,
+      questionIndex: 0,
     });
   }
 
-  _renderQuizModal({ title, progressText, item, isLiveControlled }) {
+  _renderQuizModal({ title, progressText, item, isLiveControlled, questionIndex }) {
     const quizModal = document.getElementById('quiz-modal');
     const quizTitle = document.getElementById('quiz-title');
     const progressBadge = document.getElementById('quiz-progress-badge');
@@ -606,7 +1004,8 @@ export class Game {
       btn.className = 'quiz-option-btn';
       btn.textContent = `${String.fromCharCode(65 + idx)}. ${opt}`;
       btn.onclick = () => {
-        if (idx === item.answer) {
+        const isCorrect = idx === item.answer;
+        if (isCorrect) {
           this.sound.play('correct');
           quizFeedback.style.color = '#16a34a';
           quizFeedback.textContent = '✅ Benar sekali! +100 Poin Edukasi!';
@@ -615,6 +1014,28 @@ export class Game {
           this.sound.play('incorrect');
           quizFeedback.style.color = '#dc2626';
           quizFeedback.textContent = `❌ Kurang tepat. Jawaban yang benar: ${String.fromCharCode(65 + item.answer)}. ${item.options[item.answer]}`;
+        }
+        if (isLiveControlled && this.localPlayer?.role === 'student') {
+          const answerId = `${this.currentQuizSessionId || this.currentQuizTopic}:${questionIndex}:${this.network.localId}`;
+          const answerPayload = {
+            answerId,
+            playerId: this.network.localId,
+            playerName: this.localPlayer.name,
+            teamId: this.network.userMeta?.teamId || null,
+            correct: isCorrect,
+            points: isCorrect ? 100 : 0,
+          };
+          if (this.currentQuizSessionId) {
+            void this.network.recordQuizAnswer({
+              sessionId: this.currentQuizSessionId,
+              questionIndex,
+              questionText: item.q,
+              answerIndex: idx,
+              isCorrect,
+            });
+          }
+          this._handleQuizAnswer(answerPayload);
+          void this.network.sendQuizAnswerEvent(answerPayload);
         }
         Array.from(quizOptions.children).forEach((b) => (b.disabled = true));
         if (isLiveControlled && waitNotice) {
@@ -1079,6 +1500,19 @@ export class Game {
         this._openQuizByTopic(this.activeInteraction.topic);
       } else if (this.activeInteraction.type === 'webpage') {
         this._openSubjectWebModal(this.activeInteraction);
+      } else if (this.activeInteraction.type === 'sorting') {
+        this.sceneFactory.sortingGame?.interact();
+        document.getElementById('sorting-hud').classList.remove('hidden');
+        document.getElementById('sorting-status').textContent =
+          this.sceneFactory.sortingGame?.completed
+            ? 'Selesai! Tekan [E] untuk memulai lagi.'
+            : 'Klik objek sampah, lalu tempat sampah yang sesuai.';
+      } else if (this.activeInteraction.type === 'theater') {
+        if (this.currentPresentation) {
+          this._openTheaterPresentation(this.currentPresentation);
+        } else {
+          this.hud.showBanner('Belum ada materi yang ditayangkan oleh Guru.');
+        }
       } else {
         this._showInfoModal(
           this.activeInteraction.title || this.activeInteraction.label,
@@ -1092,8 +1526,20 @@ export class Game {
     promptEl.addEventListener('click', handleInteract);
     btnInteract.addEventListener('click', handleInteract);
     closeQuiz.addEventListener('click', () => quizModal.classList.add('hidden'));
-    closeInfo.addEventListener('click', () => infoModal.classList.add('hidden'));
-    okInfo.addEventListener('click', () => infoModal.classList.add('hidden'));
+    const closeInfoModal = () => {
+      infoModal.classList.add('hidden');
+      this.cameraController?.clearFocus();
+    };
+    closeInfo.addEventListener('click', closeInfoModal);
+    okInfo.addEventListener('click', closeInfoModal);
+
+    document.getElementById('close-theater-modal')?.addEventListener('click', () => {
+      document.getElementById('theater-modal').classList.add('hidden');
+      document.getElementById('theater-iframe').src = 'about:blank';
+    });
+    document.getElementById('quiz-session-select')?.addEventListener('change', (event) => {
+      void this._renderQuizAnalytics(event.target.value);
+    });
 
     closeWebModal.addEventListener('click', () => {
       webModal.classList.add('hidden');

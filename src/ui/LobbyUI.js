@@ -105,7 +105,16 @@ export class LobbyUI {
 
     if (this.savedSessionBox && this.savedSessionText) {
       const roleLabel = userMeta.role === 'teacher' ? 'Guru' : `Siswa (⭐ ${userMeta.score || 0})`;
-      this.savedSessionText.innerHTML = `Sesi terakhir ditemukan: <strong>${userMeta.name}</strong> • ${roleLabel} di Ruang <strong>${roomCode.toUpperCase()}</strong>`;
+      const name = document.createElement('strong');
+      name.textContent = userMeta.name;
+      const room = document.createElement('strong');
+      room.textContent = roomCode.toUpperCase();
+      this.savedSessionText.replaceChildren(
+        'Sesi terakhir ditemukan: ',
+        name,
+        ` • ${roleLabel} di Ruang `,
+        room
+      );
       this.savedSessionBox.classList.remove('hidden');
     }
   }

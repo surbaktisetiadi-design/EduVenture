@@ -100,6 +100,14 @@ export class SoundEffects {
       this._playToneSequence([660, 830, 1040], 0.085, 0.045);
     } else if (effect === 'incorrect') {
       this._playTone(230, 160, 0.16, 0.035, 'triangle');
+    } else if (effect === 'mission') {
+      this._playToneSequence([523, 659, 784, 1047], 0.12, 0.05);
+    } else if (effect === 'podium') {
+      this._playToneSequence([523, 659, 784, 1047, 1319], 0.15, 0.055);
+    } else if (effect === 'bird') {
+      this._playToneSequence([1480, 1860, 1660], 0.055, 0.012);
+    } else if (effect === 'cricket') {
+      this._playToneSequence([3300, 3450, 3300, 3450], 0.045, 0.008);
     }
   }
 

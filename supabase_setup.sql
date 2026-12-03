@@ -95,3 +95,112 @@ DROP POLICY IF EXISTS "Public update pillars" ON knowledge_pillars;
 CREATE POLICY "Public update pillars" ON knowledge_pillars FOR UPDATE USING (true);
 DROP POLICY IF EXISTS "Public insert pillars" ON knowledge_pillars;
 CREATE POLICY "Public insert pillars" ON knowledge_pillars FOR INSERT WITH CHECK (true);
+
+-- 5. Kuis Live: sesi dan jawaban untuk riwayat serta analisis butir soal
+CREATE TABLE IF NOT EXISTS quiz_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  room_code TEXT NOT NULL,
+  topic TEXT NOT NULL,
+  started_by TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'active' CHECK (status IN ('active', 'completed')),
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  ended_at TIMESTAMPTZ
+);
+
+CREATE TABLE IF NOT EXISTS quiz_session_answers (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  session_id UUID NOT NULL REFERENCES quiz_sessions(id) ON DELETE CASCADE,
+  question_index INTEGER NOT NULL CHECK (question_index >= 0),
+  question_text TEXT NOT NULL,
+  student_id TEXT NOT NULL,
+  player_name TEXT NOT NULL,
+  team_id TEXT,
+  answer_index INTEGER NOT NULL CHECK (answer_index >= 0),
+  is_correct BOOLEAN NOT NULL,
+  points_awarded INTEGER NOT NULL DEFAULT 0 CHECK (points_awarded >= 0),
+  answered_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  UNIQUE (session_id, student_id, question_index)
+);
+
+ALTER TABLE quiz_session_answers
+  ADD COLUMN IF NOT EXISTS points_awarded INTEGER NOT NULL DEFAULT 0;
+
+ALTER TABLE quiz_sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE quiz_session_answers ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public read quiz sessions" ON quiz_sessions;
+CREATE POLICY "Public read quiz sessions" ON quiz_sessions FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public insert quiz sessions" ON quiz_sessions;
+CREATE POLICY "Public insert quiz sessions" ON quiz_sessions FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Public update quiz sessions" ON quiz_sessions;
+CREATE POLICY "Public update quiz sessions" ON quiz_sessions FOR UPDATE USING (true);
+DROP POLICY IF EXISTS "Public read quiz answers" ON quiz_session_answers;
+CREATE POLICY "Public read quiz answers" ON quiz_session_answers FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public insert quiz answers" ON quiz_session_answers;
+CREATE POLICY "Public insert quiz answers" ON quiz_session_answers FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Public update quiz answers" ON quiz_session_answers;
+CREATE POLICY "Public update quiz answers" ON quiz_session_answers FOR UPDATE USING (true);
+
+-- 6. Obrolan kelas, pembagian tim, dan presentasi aktif per ruangan
+CREATE TABLE IF NOT EXISTS class_chat_messages (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  room_code TEXT NOT NULL,
+  player_id TEXT NOT NULL,
+  player_name TEXT NOT NULL,
+  player_role TEXT NOT NULL DEFAULT 'student',
+  message TEXT NOT NULL CHECK (char_length(message) BETWEEN 1 AND 240),
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+CREATE TABLE IF NOT EXISTS class_team_assignments (
+  room_code TEXT NOT NULL,
+  student_id TEXT NOT NULL,
+  team_id TEXT NOT NULL CHECK (team_id IN ('red', 'blue', 'green', 'yellow')),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (room_code, student_id)
+);
+
+CREATE TABLE IF NOT EXISTS class_presentations (
+  room_code TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  source_url TEXT NOT NULL,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_by TEXT NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS student_inventory (
+  room_code TEXT NOT NULL,
+  player_name TEXT NOT NULL,
+  owned_accessories JSONB NOT NULL DEFAULT '[]'::jsonb,
+  equipped_accessory TEXT,
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  PRIMARY KEY (room_code, player_name)
+);
+
+ALTER TABLE class_chat_messages ENABLE ROW LEVEL SECURITY;
+ALTER TABLE class_team_assignments ENABLE ROW LEVEL SECURITY;
+ALTER TABLE class_presentations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE student_inventory ENABLE ROW LEVEL SECURITY;
+DROP POLICY IF EXISTS "Public read class chat" ON class_chat_messages;
+CREATE POLICY "Public read class chat" ON class_chat_messages FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public insert class chat" ON class_chat_messages;
+CREATE POLICY "Public insert class chat" ON class_chat_messages FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Public read team assignments" ON class_team_assignments;
+CREATE POLICY "Public read team assignments" ON class_team_assignments FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public upsert team assignments" ON class_team_assignments;
+CREATE POLICY "Public upsert team assignments" ON class_team_assignments FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Public update team assignments" ON class_team_assignments;
+CREATE POLICY "Public update team assignments" ON class_team_assignments FOR UPDATE USING (true);
+DROP POLICY IF EXISTS "Public read class presentation" ON class_presentations;
+CREATE POLICY "Public read class presentation" ON class_presentations FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public insert class presentation" ON class_presentations;
+CREATE POLICY "Public insert class presentation" ON class_presentations FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Public update class presentation" ON class_presentations;
+CREATE POLICY "Public update class presentation" ON class_presentations FOR UPDATE USING (true);
+DROP POLICY IF EXISTS "Public delete class presentation" ON class_presentations;
+CREATE POLICY "Public delete class presentation" ON class_presentations FOR DELETE USING (true);
+DROP POLICY IF EXISTS "Public read student inventory" ON student_inventory;
+CREATE POLICY "Public read student inventory" ON student_inventory FOR SELECT USING (true);
+DROP POLICY IF EXISTS "Public upsert student inventory" ON student_inventory;
+CREATE POLICY "Public upsert student inventory" ON student_inventory FOR INSERT WITH CHECK (true);
+DROP POLICY IF EXISTS "Public update student inventory" ON student_inventory;
+CREATE POLICY "Public update student inventory" ON student_inventory FOR UPDATE USING (true);

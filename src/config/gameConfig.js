@@ -178,6 +178,9 @@ export const gameConfig = {
     amphitheater: {
       position: { x: -34, y: 0, z: -2 },
     },
+    sortingStation: {
+      position: { x: 24, y: 0, z: 40 },
+    },
     // Kolam Ikan Koi & Jembatan Lengkung dipindahkan menjauh dari Museum ke Tenggara
     pond: {
       position: { x: 42, y: 0, z: 24 },

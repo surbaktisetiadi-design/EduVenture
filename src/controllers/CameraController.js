@@ -13,6 +13,8 @@ export class CameraController {
     this.currentPos = new THREE.Vector3();
     this.currentLookAt = new THREE.Vector3();
     this.initialized = false;
+    this.focusTarget = null;
+    this.focusOffset = null;
 
     this.raycaster = new THREE.Raycaster();
   }
@@ -86,5 +88,22 @@ export class CameraController {
 
     this.camera.position.copy(this.currentPos);
     this.camera.lookAt(this.currentLookAt);
+    if (this.focusTarget && this.focusOffset) {
+      const focusedPosition = this.focusTarget.clone().add(this.focusOffset);
+      this.camera.position.lerp(focusedPosition, Math.min(1, dt * 5));
+      this.camera.lookAt(this.focusTarget);
+    }
+  }
+
+  focusOn(position, distance = 3.2) {
+    this.focusTarget = position.clone();
+    const direction = this.camera.position.clone().sub(this.focusTarget);
+    if (direction.lengthSq() < 0.001) direction.set(0, 0.5, 1);
+    this.focusOffset = direction.normalize().multiplyScalar(distance);
+  }
+
+  clearFocus() {
+    this.focusTarget = null;
+    this.focusOffset = null;
   }
 }

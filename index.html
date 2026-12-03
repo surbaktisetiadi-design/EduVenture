@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>EduVenture 3D v5 - Petualangan Edukasi Multiplayer</title>
+  <title>EduVenture 3D v6 - Petualangan Edukasi Multiplayer</title>
   <link rel="stylesheet" href="styles/main.css" />
   <script type="importmap">
     {
@@ -30,7 +30,7 @@
   <div id="lobby-overlay" class="modal">
     <div class="modal-content lobby-box">
       <div class="lobby-header">
-        <h2>🎓 EduVenture 3D <span style="font-size: 0.7em; background: #2563eb; color: #fff; padding: 2px 8px; border-radius: 99px;">v5</span></h2>
+        <h2>🎓 EduVenture 3D <span style="font-size: 0.7em; background: #2563eb; color: #fff; padding: 2px 8px; border-radius: 99px;">v6</span></h2>
         <p>Pilih Peran & Karakter untuk Masuk ke Kelas Virtual</p>
       </div>
 
@@ -114,6 +114,7 @@
         <div id="room-box" class="badge">🏫 Ruang: -</div>
         <div id="score-box" class="badge">⭐ <span id="score-val">0</span></div>
         <div id="online-box" class="badge">👥 1</div>
+        <div id="team-box" class="badge hidden"></div>
         <div id="location-box" class="badge location-pill">📍 Taman EduVenture</div>
       </div>
 
@@ -129,6 +130,8 @@
         <button id="btn-logout" class="badge hud-interactive-btn btn-logout-pill" type="button" title="Keluar & Ganti Akun">🚪 Keluar</button>
       </div>
     </div>
+
+    <div id="team-score-strip" class="team-score-strip hidden" aria-live="polite"></div>
 
     <!-- Minimap Radar Ringkas di Kiri Atas (Di bawah Top Bar) -->
     <canvas id="minimap-canvas" width="104" height="104" title="Radar Peta EduVenture"></canvas>
@@ -173,6 +176,22 @@
           <button id="btn-next-quiz" class="mini-btn btn-blue hidden" style="flex: 1;" type="button">⏭️ Soal Selanjutnya</button>
           <button id="btn-end-quiz" class="mini-btn hidden" style="background: #dc2626;" type="button">🏁 Akhiri</button>
         </div>
+        <div class="teacher-v6-tools">
+          <button id="btn-assign-teams" class="mini-btn btn-blue" type="button">🧩 Bagi 4 Tim</button>
+          <button id="btn-show-quiz-analytics" class="mini-btn" type="button">📊 Riwayat & Analisis Kuis</button>
+          <div id="team-score-board" class="team-score-board"></div>
+        </div>
+
+        <div class="teacher-v6-tools">
+          <strong>📽️ Presentasi Amfiteater</strong>
+          <input id="theater-title-input" type="text" maxlength="80" placeholder="Judul materi" />
+          <input id="theater-url-input" type="url" placeholder="URL YouTube atau Google Slides embed" />
+          <div style="display: flex; gap: 6px;">
+            <button id="btn-present-media" class="mini-btn btn-green" type="button">Tayangkan</button>
+            <button id="btn-stop-presentation" class="mini-btn" type="button">Hentikan</button>
+          </div>
+          <p id="theater-status" class="teacher-tool-status" aria-live="polite"></p>
+        </div>
         <div id="live-quiz-status" class="hidden" style="font-size: 11px; color: #fde047; margin-top: 6px;">
           Menampilkan Soal 1 • Menunggu jawaban siswa...
         </div>
@@ -203,6 +222,25 @@
       <button class="social-btn" data-chat="Ayo ke Gedung Pilar Pengetahuan!" type="button">🏛️ Pilar Mapel</button>
       <button class="social-btn" data-chat="Ayo ke Observatorium Tata Surya!" type="button">🔭 Observatorium</button>
       <button class="social-btn" data-chat="Saya butuh bantuan Guru" type="button">🆘 Bantuan</button>
+      <button id="btn-toggle-chat" class="social-btn" type="button">💬 Chat Kelas</button>
+      <button id="btn-open-accessory-shop" class="social-btn" type="button">🎩 Toko Aksesoris</button>
+    </div>
+
+    <div id="class-chat-panel" class="class-chat-panel hidden">
+      <div class="chat-panel-header">
+        <strong>💬 Obrolan Kelas</strong>
+        <button id="btn-close-chat" type="button" aria-label="Tutup obrolan">×</button>
+      </div>
+      <div id="class-chat-messages" class="class-chat-messages" aria-live="polite"></div>
+      <div class="class-chat-compose">
+        <input id="class-chat-input" maxlength="240" placeholder="Tulis pesan..." aria-label="Pesan obrolan kelas" />
+        <button id="btn-send-chat" class="mini-btn btn-blue" type="button">Kirim</button>
+      </div>
+    </div>
+
+    <div id="sorting-hud" class="sorting-hud hidden" aria-live="polite">
+      <strong>♻️ Laboratorium Pilah Sampah</strong>
+      <span id="sorting-status">Klik objek 3D, lalu pilih tempat sampah yang sesuai.</span>
     </div>
 
     <!-- Petunjuk Kontrol PC -->
@@ -337,7 +375,51 @@
         <button id="close-info" class="close-btn" type="button">&times;</button>
       </div>
       <div id="info-body" class="info-body"></div>
+      <div id="planet-facts" class="planet-facts hidden"></div>
       <button id="ok-info" class="primary-btn" type="button">Mengerti</button>
+    </div>
+  </div>
+
+  <div id="accessory-shop-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>🎩 Toko Aksesoris Avatar</h2>
+        <button id="close-accessory-shop" class="close-btn" type="button" aria-label="Tutup toko">&times;</button>
+      </div>
+      <p class="web-subtitle">Saldo: <strong><span id="shop-score">0</span> poin</strong></p>
+      <div id="accessory-shop-list" class="accessory-shop-list"></div>
+      <p id="accessory-shop-status" class="teacher-tool-status" aria-live="polite"></p>
+    </div>
+  </div>
+
+  <div id="theater-modal" class="modal hidden">
+    <div class="modal-content theater-modal-content">
+      <div class="modal-header">
+        <div>
+          <h2 id="theater-modal-title">📽️ Presentasi Amfiteater</h2>
+          <p id="theater-modal-status" class="web-subtitle">Materi kelas</p>
+        </div>
+        <button id="close-theater-modal" class="close-btn" type="button" aria-label="Tutup presentasi">&times;</button>
+      </div>
+      <div class="iframe-wrapper">
+        <iframe id="theater-iframe" src="about:blank" title="Presentasi kelas" loading="lazy"
+          sandbox="allow-scripts allow-same-origin allow-presentation"
+          allow="autoplay; fullscreen; picture-in-picture"></iframe>
+      </div>
+    </div>
+  </div>
+
+  <div id="quiz-analytics-modal" class="modal hidden">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h2>📊 Analisis Butir Soal</h2>
+        <button id="close-quiz-analytics" class="close-btn" type="button" aria-label="Tutup analisis">&times;</button>
+      </div>
+      <p id="quiz-analytics-title" class="web-subtitle"></p>
+      <label for="quiz-session-select">Pilih sesi kuis</label>
+      <select id="quiz-session-select" class="quiz-session-select"></select>
+      <div id="quiz-analytics-summary" class="quiz-analytics-summary"></div>
+      <div id="quiz-analytics-list" class="quiz-analytics-list"></div>
     </div>
   </div>
 
@@ -390,8 +472,8 @@
   <!-- Loading Screen -->
   <div id="loading-screen">
     <div class="loader-box">
-      <h1>🎓 EduVenture 3D v5</h1>
-      <p>Menyiapkan Dunia Edukasi Realistis, Gedung Pilar Mapel, Observatorium & Satwa...</p>
+      <h1>🎓 EduVenture 3D v6</h1>
+      <p>Menyiapkan Dunia Belajar Kolaboratif, Amfiteater, Laboratorium & Observatorium...</p>
       <div class="progress-bar"><div class="progress-fill"></div></div>
     </div>
   </div>

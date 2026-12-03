@@ -22,6 +22,11 @@ export class Player {
     this.mesh.position.copy(this.position);
 
     this._buildBlockyCharacter(appearance);
+    this.accessoryId = null;
+    this.accessoryMount = new THREE.Group();
+    this.accessoryMount.position.y = 0.34;
+    this.headGroup.add(this.accessoryMount);
+    this.equipAccessory(appearance.accessory || null);
     this._buildNameTag();
     this._buildSpeechBubble();
     this._startBlinkLoop();
@@ -232,6 +237,47 @@ export class Player {
     }
 
     this.bodyRoot.add(this.headGroup);
+  }
+
+  equipAccessory(accessoryId) {
+    if (this.accessoryId === accessoryId) return;
+    for (const child of [...this.accessoryMount.children]) {
+      this.accessoryMount.remove(child);
+      child.geometry?.dispose();
+      if (Array.isArray(child.material)) child.material.forEach((material) => material.dispose());
+      else child.material?.dispose();
+    }
+    this.accessoryId = accessoryId || null;
+    if (!this.accessoryId) return;
+
+    const gold = new THREE.MeshStandardMaterial({ color: 0xfacc15, metalness: 0.55, roughness: 0.32 });
+    if (this.accessoryId === 'graduation_cap') {
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.09, 0.72), new THREE.MeshStandardMaterial({ color: 0x111827 }));
+      cap.position.y = 0.08;
+      const tassel = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.3, 6), gold);
+      tassel.position.set(0.22, -0.02, 0.18);
+      this.accessoryMount.add(cap, tassel);
+    } else if (this.accessoryId === 'astronaut_helmet') {
+      const helmet = new THREE.Mesh(
+        new THREE.SphereGeometry(0.39, 20, 14),
+        new THREE.MeshStandardMaterial({
+          color: 0x7dd3fc,
+          metalness: 0.35,
+          roughness: 0.2,
+          transparent: true,
+          opacity: 0.5,
+          depthWrite: false,
+        })
+      );
+      helmet.position.y = 0.01;
+      this.accessoryMount.add(helmet);
+    } else if (this.accessoryId === 'champion_crown') {
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.12, 8), gold);
+      band.position.y = -0.02;
+      const points = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.38, 5), gold);
+      points.position.y = 0.2;
+      this.accessoryMount.add(band, points);
+    }
   }
 
   _buildNameTag() {
