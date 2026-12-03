@@ -2,9 +2,11 @@ import * as THREE from 'three';
 import { gameConfig } from '../config/gameConfig.js';
 
 export class PlayerController {
-  constructor(player, input) {
+  constructor(player, input, sound) {
     this.player = player;
     this.input = input;
+    this.sound = sound;
+    this.footstepTimer = 0;
   }
 
   update(dt, cameraYaw) {
@@ -32,6 +34,22 @@ export class PlayerController {
       this.player.isSprinting = false;
     }
 
+    const wasGrounded = this.player.isGrounded;
     this.player.applyMovement(moveDir, speed, state.jump, state.crouch, dt);
+
+    if (state.jump && wasGrounded) {
+      this.sound?.play('jump');
+    }
+
+    if (this.player.isMoving && this.player.isGrounded) {
+      this.footstepTimer += dt;
+      const stepInterval = this.player.isSprinting ? 0.34 : 0.48;
+      if (this.footstepTimer >= stepInterval) {
+        this.sound?.play('footstep');
+        this.footstepTimer %= stepInterval;
+      }
+    } else {
+      this.footstepTimer = 0;
+    }
   }
 }

@@ -15,6 +15,7 @@ import { CameraController } from '../controllers/CameraController.js';
 import { NetworkManager } from '../network/NetworkManager.js';
 import { LobbyUI } from '../ui/LobbyUI.js';
 import { HudUI } from '../ui/HudUI.js';
+import { SoundEffects } from '../audio/SoundEffects.js';
 
 export class Game {
   constructor(canvas) {
@@ -41,6 +42,7 @@ export class Game {
     this.cameraController = null;
 
     this.network = new NetworkManager();
+    this.sound = new SoundEffects();
     this.lastNetworkSync = 0;
     this.visitedPillars = new Set();
     this.liveQuizCache = {};
@@ -61,7 +63,7 @@ export class Game {
       onOpenPillarEditor: () => this._openPillarEditor(),
       onOpenQuizEditor: () => this._openQuizEditor(),
       onShowPodium: (topStudents) => this._showPodiumModal(topStudents),
-    });
+    }, this.sound);
 
     this.lobby = new LobbyUI(this.network, (roomCode, userMeta) => {
       this._startMultiplayerSession(roomCode, userMeta);
@@ -161,7 +163,7 @@ export class Game {
     );
     this.playerManager.addPlayer(this.localPlayer, true);
 
-    this.playerController = new PlayerController(this.localPlayer, this.input);
+    this.playerController = new PlayerController(this.localPlayer, this.input, this.sound);
     this.cameraController = new CameraController(
       this.renderer.camera,
       this.localPlayer,
@@ -342,6 +344,7 @@ export class Game {
       this.playerManager.update(dt);
 
       this.sceneFactory.update(dt, this.localPlayer.position, (orb) => {
+        this.sound.play('crystal');
         this.hud.showBanner(`💎 Kristal Ilmu (+25 Poin): ${orb.fact}`);
         this._addScore(25);
         this.missions.orbsCollected += 1;
@@ -528,6 +531,7 @@ export class Game {
     if (!knowledge) return;
 
     event.preventDefault();
+    this.sound.play('ui');
     this._showInfoModal(`🪐 ${knowledge.title}`, knowledge.body);
   }
 
@@ -603,10 +607,12 @@ export class Game {
       btn.textContent = `${String.fromCharCode(65 + idx)}. ${opt}`;
       btn.onclick = () => {
         if (idx === item.answer) {
+          this.sound.play('correct');
           quizFeedback.style.color = '#16a34a';
           quizFeedback.textContent = '✅ Benar sekali! +100 Poin Edukasi!';
           this._addScore(100);
         } else {
+          this.sound.play('incorrect');
           quizFeedback.style.color = '#dc2626';
           quizFeedback.textContent = `❌ Kurang tepat. Jawaban yang benar: ${String.fromCharCode(65 + item.answer)}. ${item.options[item.answer]}`;
         }
@@ -1064,6 +1070,7 @@ export class Game {
 
     const handleInteract = () => {
       if (!this.activeInteraction) return;
+      this.sound.play('ui');
       if (document.pointerLockElement) {
         document.exitPointerLock();
       }

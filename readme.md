@@ -11,6 +11,7 @@
    - Membuka halaman web materi dari situs luar melalui pop-up `<iframe>` lengkap dengan tombol cadangan *Buka di Tab Baru*.
 5. **Lingkungan Hidup & Tidak Kosong**:
    - Jalur batu menuju gedung dan area utama, observatorium berkubah dengan model Matahari dan delapan planet yang bisa diklik untuk membaca pengetahuan, kolam ikan & jembatan kayu lengkung, amfiteater batu, serta satwa aktif.
+6. **Efek Suara**: Efek prosedural ringan untuk langkah, lompatan, interaksi, kristal, dan jawaban kuis; suara dapat dimatikan melalui tombol speaker di HUD.
 
 ## Cara Menjalankan
 1. Jalankan file `supabase_setup.sql` di **SQL Editor** proyek Supabase Anda.

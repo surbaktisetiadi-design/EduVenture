@@ -2,9 +2,10 @@ import { gameConfig } from '../config/gameConfig.js';
 import { LobbyUI } from './LobbyUI.js';
 
 export class HudUI {
-  constructor(networkManager, handlers) {
+  constructor(networkManager, handlers, sound) {
     this.network = networkManager;
     this.handlers = handlers;
+    this.sound = sound;
     this.onlineUsers = [];
 
     this.liveQuizActive = false;
@@ -18,6 +19,16 @@ export class HudUI {
     this.banner = document.getElementById('broadcast-banner');
 
     this._bindEvents();
+    this._updateSoundToggle();
+  }
+
+  _updateSoundToggle() {
+    const button = document.getElementById('btn-sound-toggle');
+    if (!button) return;
+    button.textContent = this.sound?.enabled ? '🔊' : '🔇';
+    button.title = this.sound?.enabled ? 'Matikan suara' : 'Nyalakan suara';
+    button.setAttribute('aria-label', button.title);
+    button.setAttribute('aria-pressed', String(Boolean(this.sound?.enabled)));
   }
 
   init(roomCode, userMeta) {
@@ -52,6 +63,12 @@ export class HudUI {
   }
 
   _bindEvents() {
+    document.getElementById('btn-sound-toggle')?.addEventListener('click', (event) => {
+      event.stopPropagation();
+      this.sound?.toggle();
+      this._updateSoundToggle();
+    });
+
     // Mencegah klik/sentuhan pada elemen HUD & Panel Guru tembus ke kontrol kamera 3D
     document.querySelectorAll('.hud-interactive-btn, .social-btn, .mission-widget, .teacher-panel').forEach((el) => {
       el.addEventListener('mousedown', (e) => e.stopPropagation());
