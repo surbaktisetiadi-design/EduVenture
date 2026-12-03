@@ -970,6 +970,7 @@ export class Game {
   }
 
   _setupInteractionModals() {
+    const infoModal = document.getElementById('info-modal');
     const quizModal = document.getElementById('quiz-modal');
     const closeQuiz = document.getElementById('close-quiz');
 
